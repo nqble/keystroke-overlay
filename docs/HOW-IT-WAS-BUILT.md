@@ -92,7 +92,8 @@ Every change is in [CHANGELOG.md](../CHANGELOG.md).
 ## About the commits
 
 Most commits carry the maintainer's Git name, because the sessions on the maintainer's computers use those computers'
-Git settings; the code in them was written by Claude Code. Commits don't carry AI co-author lines (a rule in
-[CLAUDE.md](../CLAUDE.md)); this page is where the project says it once, for all of them.
+Git settings; the code in them was written by Claude Code. New commits don't carry AI co-author lines (a rule in
+[CLAUDE.md](../CLAUDE.md)); this page is where the project says it once, for all of them. Many older commits, back to
+the first one, do end with a `Co-Authored-By: Claude` line: the history was left as it is rather than rewritten.
 
 If something here looks wrong, please [open an issue](https://github.com/nqble/keystroke-overlay/issues).
