@@ -448,11 +448,18 @@ pub fn open_folder(folder: &Path) {
 }
 
 /// Open a web address in the default browser. On Windows the shell opens it directly (ShellExecuteW), which is quicker
-/// than starting `explorer.exe` only to hand the address on (the GitHub button took a moment to react).
+/// than starting `explorer.exe` only to hand the address on (the GitHub button took a moment to react). But when the app
+/// runs as administrator (USER-GUIDE.md suggests it for games that do), ShellExecuteW would start the browser as
+/// administrator too, so then the address goes through `explorer.exe`, which hands it to the user's own shell.
 #[cfg(windows)]
 pub fn open_url(url: &str) -> std::io::Result<()> {
     use windows::core::{w, HSTRING, PCWSTR};
-    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::Shell::{IsUserAnAdmin, ShellExecuteW};
+
+    // SAFETY: no arguments; it only reads this process's own token
+    if unsafe { IsUserAnAdmin() }.as_bool() {
+        return std::process::Command::new(opener()).arg(url).spawn().map(|_| ());
+    }
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     /// ShellExecuteW answers with a value above this on success, an error code otherwise
