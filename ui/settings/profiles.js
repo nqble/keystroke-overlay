@@ -82,6 +82,15 @@ const editRotations = () => (editStyle().rotations ??= {});
 /** The parts of a layout style's edits, each keyed by key code. */
 const EDIT_PARTS = ['positions', 'sizes', 'rotations'];
 
+/**
+ * The extra-button keys a drawing can still show: only those of its own slots. The rest would stay saved with no row to
+ * see or clear them, and keep the layout "customized" (Gaming, side3 = F13, then Standard).
+ */
+export function keysForSlots(deviceKeys, slots) {
+  const kept = Object.entries(deviceKeys ?? {}).filter(([slot]) => slots.includes(slot));
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
 /** True when a profile differs from the default in any way. */
 function hasEdits(profile) {
   const styles = Object.values(profile.styles ?? {});
