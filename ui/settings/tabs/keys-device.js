@@ -11,7 +11,7 @@ import { html, useEffect, useRef, useState } from '../html.js';
 import { keyName } from '../key-names.js';
 import { keyPickerStep, pressedCode } from '../key-picker.js';
 import { changed } from '../preview.js';
-import { editProf, tidyProf } from '../profiles.js';
+import { editProf, keysForSlots, tidyProf } from '../profiles.js';
 import { platform } from '../state.js';
 import { toggleListening } from '../shortcut.js';
 import { words } from '../words.js';
@@ -26,12 +26,15 @@ export function extraButtonName(slot) {
 }
 
 /** Choose the drawing this layout shows for the block (the first shape is the layout file's own: no choice saved). */
-function setShape(code, shape, layoutKey) {
+async function setShape(code, shape, layoutKey) {
+  const slots = await extraButtonsOf(shape);
   const profile = editProf();
   profile.deviceDrawings ??= {};
   if (shape === (layoutKey.device ?? DEVICE_SHAPES[code][0])) delete profile.deviceDrawings[code];
   else profile.deviceDrawings[code] = shape;
   if (!Object.keys(profile.deviceDrawings).length) delete profile.deviceDrawings;
+  profile.deviceKeys = keysForSlots(profile.deviceKeys, slots);
+  if (!profile.deviceKeys) delete profile.deviceKeys;
   tidyProf();
   changed(true);
 }
