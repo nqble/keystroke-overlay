@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "allow": ["Bash(gh api repos/nqble/keystroke-overlay/pulls -f *)"]
+  },
   "hooks": {
     "PreToolUse": [
       {
