@@ -18,7 +18,7 @@ built on v2.0 (it needs the `input` group; [LINUX-PORT.md](LINUX-PORT.md), [MAC-
 | Keyboard capture | yes | Linux X11: yes (from v1.4). macOS: yes (v2.0; needs Input Monitoring). Linux Wayland: yes (v2.0; needs the `input` group) |
 | Mouse buttons and wheel (off by default) | yes (Raw Input) | Linux X11: yes (XInput2). Linux Wayland: yes (needs the `input` group). macOS: yes (needs Input Monitoring; trackpad scrolling is ignored) |
 | End-to-end tests (`npm run test:e2e`), install test, benchmark | yes | no (they drive Windows with PowerShell) |
-| Building the installer, releasing (`npm run build`, `npm run release`, `npm run devbuild`) | yes | no (the Linux and Mac downloads are built on GitHub) |
+| Building the installer, releasing (`npm run build`, `npm run release`, `npm run devbuild`) | yes | no (the Linux and Mac downloads are built on GitHub; a devbuild too: Actions → Devbuild → Run workflow) |
 
 Where capture can't start (for example Wayland without the `input` group), the app still starts normally. The settings window shows
 why keys aren't captured where it would show a capture problem on Windows. The overlay, settings, layouts and every other tab work,
