@@ -3,6 +3,32 @@
 All notable changes. Newest first. Performance numbers compare each release with the one before, measured in the same
 run of `tests/bench/run.mjs` on one PC; numbers from different entries come from different runs and aren't comparable.
 
+## v2.3.1 — your mouse's real shape, new themes and animations
+
+### ✨ New
+- **Pick your mouse's shape.** Select the mouse in the Keys tab and choose **Standard** or **Gaming**. The gaming mouse has a tilting wheel, two top buttons and side buttons on both sides.
+- **Show your mouse's extra buttons.** Mouse software usually sends extra buttons as F13 to F24, which the app now sees. In the Keys tab, click a button's row and press the button: it lights up in OBS from then on. Buttons with no key are dashed in the Keys tab and left out in OBS. On a Mac, F13 to F20 only (macOS has no F21 to F24).
+- **The Keys tab draws a mouse or controller as the device itself**, the same drawing OBS shows, instead of a plain key.
+- **Six new overlay themes:** High contrast (easiest to read), Outline (covers the least of your game), Pastel, Graphite, Sunset and Ocean.
+- **Five new animations:** Pop, Tilt, Squash, Jelly and Pulse.
+
+### 🛠 Improved
+- **Quit is at the top of the General tab**, no longer under Advanced at the bottom.
+- **The arrange bar shows icons** instead of one-word labels; the tooltips still say what each button does.
+- **The mouse is redrawn** as a real mouse shape, with no part touching its outline.
+- **Shorter texts** across the settings window, in every language.
+- **On Windows, links open faster** (the GitHub button, release notes, the KLE link), and still in your normal browser when the app runs as administrator.
+
+### 🐛 Fixed
+- **On Windows, media and browser keys** (Volume Up, Mute, Browser Back…) no longer light letters or F keys.
+- **Importing a layout keeps all its edits:** moved, resized or turned keys, Even grid, hidden inputs and the mouse's shape came back without them.
+- **Going back to an older version keeps your mouse choices:** the app keeps a copy of your settings first.
+- **Hiding inputs with the eye button sticks**, also after clicking the mouse's shape.
+- **Dragging a layout card:** the drop line follows the pointer, shows in the row you're in and never where dropping changes nothing.
+- **The eye button's toggles** stay inside the pill while it opens and closes.
+- **On a Mac, after an update:** the app no longer asks for a key that can't arrive yet, or offers **Renew keyboard access** while keys work. The notice clears when the first key arrives.
+- **The update dialog** has room under the download progress line.
+
 ## v2.3.0 — Traditional Chinese, and every word in your language
 
 ### ✨ New
