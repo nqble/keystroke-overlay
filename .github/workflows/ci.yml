@@ -1,28 +1,80 @@
 name: CI
 
-# Every push to main and to the work branches (each session's branches and the release branches), and every pull request.
+# Every pull request, and every push to main and the release branches. Work branches are not listed under push: their
+# pull request already runs CI, and listing them too ran everything twice for each commit.
+#
+# What a pull request runs depends on what it changes (the `changes` job below):
+# - only documentation (Markdown files, docs/): the quick checks in `test` (privacy, format, style, docs and the rest);
+#   the Rust checks, the app builds and the other systems are skipped;
+# - anything else: everything, except the Mac and Linux app builds, which run only when something they build from
+#   changes (NATIVE_PATHS).
+# A push to main or a release branch always runs everything, so nothing reaches a release untested.
 on:
   push:
-    branches: [main, 'advisor/**', 'mac/**', 'v*-dev']
+    branches: [main, 'v*-dev']
   pull_request:
+
+# A new push to a pull request cancels the run it replaces; runs on main and the release branches always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The tests only need to read the code. Read-only means a compromised step or library could not change the repository.
 permissions:
   contents: read
 
 jobs:
+  # Sorts the pull request's changed files, so the jobs below can skip what the change cannot affect. Plain git, no
+  # extra action. Anything other than a pull request counts as changing everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+      native: ${{ steps.classify.outputs.native }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the whole history, so the pull request's base commit is there to compare with
+      - name: Sort the changed files
+        id: classify
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          DOCS_PATHS: '\.md$|^docs/'
+          # What the Mac and Linux app builds are made from: the Rust side, the npm packages and these workflows
+          NATIVE_PATHS: '^src-tauri/|^package(-lock)?\.json$|^tools/|^\.github/workflows/'
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BASE...$HEAD")"
+          echo "$changed"
+          other="$(echo "$changed" | grep -v -E "$DOCS_PATHS" || true)"
+          native="$(echo "$changed" | grep -E "$NATIVE_PATHS" || true)"
+          # An empty list (nothing could be compared) counts as code, never as documentation only
+          if [ -n "$changed" ] && [ -z "$other" ]; then docs_only=true; else docs_only=false; fi
+          if [ -n "$native" ]; then native=true; else native=false; fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+
+  # The required check for main. It always runs, also for a documentation-only change, so it reports a real result:
+  # a skipped job would count as passed. The quick checks come first, so a formatting slip fails in about a minute,
+  # before the Rust toolchain and build cache are set up.
   test:
+    needs: changes
     runs-on: windows-latest
+    env:
+      RUST: ${{ needs.changes.outputs.docs_only != 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
           cache: npm
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: src-tauri
       - run: npm ci
       - name: Privacy promises (see PRIVACY.md)
         run: npm run check:privacy
@@ -45,19 +97,33 @@ jobs:
       - name: JavaScript syntax
         shell: bash
         run: for f in ui/overlay/*.js ui/overlay/*/*.js ui/settings/*.js tools/*.mjs; do node --check "$f"; done
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        if: env.RUST == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: env.RUST == 'true'
+        with:
+          workspaces: src-tauri
       - name: Rust lints (clippy, warnings are errors)
+        if: env.RUST == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Rust tests
+        if: env.RUST == 'true'
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build the app (no installer)
+        if: env.RUST == 'true'
         run: npx tauri build --no-bundle
 
-  # The Mac app builds on every change too (the same steps the release uses), so a break shows up before release day.
+  # The Mac app builds too (the same steps the release uses), so a break shows up before release day. Only when something
+  # it is built from changed (NATIVE_PATHS above), and on every push to main and the release branches.
   mac-app:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     uses: ./.github/workflows/mac-app.yml
 
-  # The Linux downloads too, for the same reason.
+  # The Linux downloads too, for the same reason and at the same times.
   linux-app:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     uses: ./.github/workflows/linux-app.yml
 
   # Installs those Linux downloads on virtual X11 and Wayland desktops and types on them (linux-tests.yml).
@@ -68,6 +134,8 @@ jobs:
   # The app is Windows-first, but everything except keyboard capture builds and runs elsewhere (docs/CROSS-PLATFORM.md).
   # This job keeps it that way, so people on Linux and macOS can work on the code and run the tests.
   other-systems:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     strategy:
       fail-fast: false
       matrix:

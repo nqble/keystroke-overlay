@@ -6,7 +6,7 @@ name: Linux app
 # release.yml's linux-publish signs the finished AppImage with the update key and adds a Linux entry to the update
 # manifests (docs/RELEASING.md, Linux download).
 #
-# Two callers, like mac-app.yml: ci.yml builds it on every change, so a break shows up before release day, and
+# Two callers, like mac-app.yml: ci.yml builds it whenever something it is built from changes, so a break shows up before release day, and
 # release.yml builds it after the Windows release is published and attaches the files to that release. It uses no secrets
 # and no shared build cache, so nothing another workflow wrote can end up in the downloads. Every action is pinned to an
 # exact commit, like the others. Run by hand: Actions -> "Linux app" -> Run workflow.

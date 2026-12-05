@@ -6,7 +6,7 @@ name: Mac app
 # notarized by Apple (docs/MAC-PORT.md, docs/RELEASING.md, Mac download); the build only signs it ad hoc, which Apple
 # Silicon needs to run it at all.
 #
-# Two callers: ci.yml builds it on every change, so a break shows up before release day, and release.yml builds it
+# Two callers: ci.yml builds it whenever something it is built from changes (see ci.yml), so a break shows up before release day, and release.yml builds it
 # after the Windows release is published and attaches the zip to that release. It uses no secrets and no shared build
 # cache, so nothing another workflow wrote can end up in the zip. Every action is pinned to an exact commit, like the
 # others. Run by hand: Actions -> "Mac app" -> Run workflow.
