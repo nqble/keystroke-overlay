@@ -3,7 +3,7 @@
 All notable changes. Newest first. Performance numbers compare each release with the one before, measured in the same
 run of `tests/bench/run.mjs` on one PC; numbers from different entries come from different runs and aren't comparable.
 
-## v2.3.1 — your mouse's real shape, new themes and animations
+## v2.4.0 — your mouse's real shape, new themes and animations
 
 ### ✨ New
 - **Pick your mouse's shape.** Select the mouse in the Keys tab and choose **Standard** or **Gaming**. The gaming mouse has a tilting wheel, two top buttons and side buttons on both sides.
