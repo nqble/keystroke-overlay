@@ -69,8 +69,9 @@ harmless copy of `whoami.exe`, signed with a throwaway key made for the run. Don
 `debug = 0` in `Cargo.toml` to keep `src-tauri/target` small. To reclaim space any time: `cargo clean --manifest-path src-tauri/Cargo.toml`.
 
 **On GitHub.** The **E2E (Windows)** workflow runs the end-to-end suites on GitHub's Windows machines for every pull
-request (not blocking yet: they have no real desktop session, so a run on your machine is still the reference). CI runs
-the privacy, format, style, docs, config and type checks, syntax checks, clippy, the UI unit tests and the Rust tests.
+request that changes the app or the tests (not blocking yet: they have no real desktop session, so a run on your machine is still the reference). CI runs
+the privacy, format, style, docs, config and type checks, syntax checks, clippy, the UI unit tests and the Rust tests
+(a documentation-only change runs only the quick checks).
 
 ## Visual tests (`npm run test:visual`)
 

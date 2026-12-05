@@ -74,7 +74,7 @@ then Restart now; `ui/settings/keyboard-access.js`) until capture really works. 
 | Developer ID and notarization | Apple Developer Program, US$99 a year | Double-click, no warnings; the permission survives updates | No: the project uses the free route |
 | Homebrew cask | Free | `brew install --cask keystroke-overlay` | Not yet: it wants a stable, ideally notarized download |
 
-- `mac-app.yml` builds the ad-hoc signed `.app` (Apple Silicon, identifier `com.keyoverlay.app`) on every change, and
+- `mac-app.yml` builds the ad-hoc signed `.app` (Apple Silicon, identifier `com.keyoverlay.app`) whenever the app's Rust code, packages or workflows change, and
   `release.yml` attaches it to each release. Ad-hoc signing is required to run at all on Apple Silicon.
 - **In-app updates** (from the release after v2.1, [0017](decisions/0017-macs-update-in-the-app.md)): `mac-app.yml`
   also packs `Keystroke-Overlay_<version>_macOS-arm64.app.tar.gz`, and `mac-publish` signs it with the update key and
@@ -129,7 +129,7 @@ then Restart now; `ui/settings/keyboard-access.js`) until capture really works. 
   "malformed file" error, the Command Line Tools are older than their newest SDK: setting
   `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk` (or any older SDK there) works around it, and updating
   the Command Line Tools fixes it.
-- **CI** builds and tests on macOS on every change (`other-systems` in `ci.yml`, and `mac-app.yml`). The code can be
+- **CI** builds and tests on macOS on every code change (`other-systems` in `ci.yml`, and `mac-app.yml`). The code can be
   written and compiled without a Mac, but the permission prompt, real key capture and the first-launch experience can
   only be checked by a person on a real Mac.
 - **Screenshot tests** (`npm run test:visual`) run on Windows only: there are no macOS baselines.

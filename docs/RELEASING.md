@@ -64,7 +64,7 @@ Every release also gets `Keystroke-Overlay_<version>_macOS-arm64.zip` attached, 
 release is published, the Release workflow runs `.github/workflows/mac-app.yml` on a Mac machine (it uses no secrets and
 no build cache), and the last job, `mac-publish`, attaches the zip to the same release. The zip holds
 `Keystroke Overlay.app` and `THIRD-PARTY-NOTICES.html` for the Mac build (`node tools/notices.mjs --target
-aarch64-apple-darwin`). `ci.yml` runs the same workflow on every change, so a break shows up before release day. To try
+aarch64-apple-darwin`). `ci.yml` runs the same workflow whenever the app's Rust code, packages or workflows change, so a break shows up before release day. To try
 it without releasing: Actions → **Mac app** → Run workflow, and download the `mac-app` artifact.
 
 What to know:
@@ -96,7 +96,7 @@ What to know:
 - After every update the person must allow keyboard access again: the window offers **Renew keyboard access**, which clears the old entry (`tccutil reset ListenEvent com.keyoverlay.app`); the
   permission belongs to one exact build and every build has a new code hash. The user guide says how; the ways around it
   are in docs/MAC-PORT.md.
-- **The first release that carries the zip (v2.0):** the workflow builds in CI on every pull request and push to the work branches (green since October 2026), but its release jobs (attaching the zip) first run with this release, so check the release page afterwards (or try it first: Actions →
+- **The first release that carries the zip (v2.0):** the workflow builds in CI (green since October 2026), but its release jobs (attaching the zip) first run with this release, so check the release page afterwards (or try it first: Actions →
   **Mac app** → Run workflow). Say in that release's CHANGELOG entry that a Mac download
   (Apple Silicon, Open Anyway on first launch) is attached.
 - If the Mac job fails, the Windows release is already published. Fix the cause, then re-run only the failed jobs; the
@@ -108,7 +108,7 @@ What to know:
 Every release also gets `Keystroke-Overlay_<version>_linux-x86_64.AppImage` (one file that runs on most distributions)
 and `Keystroke-Overlay_<version>_linux-amd64.deb` (Debian and Ubuntu) attached, with no extra step. After the Windows
 release is published, the Release workflow runs `.github/workflows/linux-app.yml` on Ubuntu 22.04 (no secrets, no build
-cache), and `linux-publish` attaches both files to the same release and signs the AppImage for the updater. `ci.yml` runs the same workflow on every change. To
+cache), and `linux-publish` attaches both files to the same release and signs the AppImage for the updater. `ci.yml` runs the same workflow whenever the app's Rust code, packages or workflows change. To
 try it without releasing: Actions → **Linux app** → Run workflow, and download the `linux-app` artifact.
 
 What to know:
@@ -127,7 +127,7 @@ What to know:
   key. The step refuses to touch a manifest that belongs to another version. The .deb can't update itself; it stays a
   download, and a copy installed from it says so when you check for updates (the app only checks on Linux when it runs as
   an AppImage, so it is never offered the AppImage). An AppImage that is not run as an AppImage (copied elsewhere) may not be able to replace itself.
-- **The first release that carries them (v2.0):** the workflow builds and is tested in CI on every pull request and push to the work branches, but `linux-publish` first runs with this release, so check the release page afterwards (or try it first: Run
+- **The first release that carries them (v2.0):** the workflow builds and is tested in CI, but `linux-publish` first runs with this release, so check the release page afterwards (or try it first: Run
   workflow), and mention the Linux downloads in that release's CHANGELOG entry.
 - If the Linux job fails, the Windows release is already published. Fix the cause and re-run only the failed jobs; the
   upload replaces any earlier files (`--clobber`).
@@ -298,7 +298,7 @@ Signed releases (Code signing above) build reputation much faster, so these repo
   access** must appear and work. `latest.json` on the release must have `darwin-aarch64` entries; if `mac-publish`
   failed, re-run only it.
 - The latest **Security scan** run (it runs every Monday; Actions → Security scan) is green
-- The full e2e suite passes on your PC (`npm run test:e2e`); the **E2E (Windows)** workflow runs the same suite on GitHub for every pull request and on demand, and becomes a required release step once it has passed reliably there
+- The full e2e suite passes on your PC (`npm run test:e2e`); the **E2E (Windows)** workflow runs the same suite on GitHub for every pull request that changes the app or the tests, and on demand, and becomes a required release step once it has passed reliably there
 - Dependency licenses still compatible with MIT: checked automatically (see Third-party notices)
 - Test builds can use a local mock update server via the build-time variable `KEYOVERLAY_TEST_UPDATE_BASE`
   (never set it in a real build)
