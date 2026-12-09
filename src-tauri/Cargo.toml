@@ -46,7 +46,7 @@ core-foundation = "0.10"
 [target.'cfg(windows)'.dependencies]
 # The settings window's web view settings (platform.rs: browser shortcuts off). Same version as the one Tauri uses.
 webview2-com = "0.39"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
   "Win32_System_LibraryLoader",
