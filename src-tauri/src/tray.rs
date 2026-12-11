@@ -104,12 +104,12 @@ pub fn set_update_badge(app: &AppHandle, available: bool) {
         "tray update indicator {}",
         if available { "shown" } else { "hidden" }
     ));
-    let _ = tray.set_icon(Some(if available {
-        icon
+    // The orange update dot needs color, so with it the icon is not a template (only macOS has templates)
+    let _ = if available {
+        tray.set_icon(Some(icon))
     } else {
-        crate::platform::tray_icon(&icon)
-    }));
-    crate::platform::set_tray_icon_template(&tray, !available);
+        tray.set_icon_templated(Some(crate::platform::tray_icon(&icon)))
+    };
     let _ = tray.set_tooltip(Some(tooltip_for(available)));
     if available {
         let _ = menu.insert(&item, 0);
@@ -378,8 +378,7 @@ pub fn build(app: &tauri::App, shared: Arc<Shared>) -> tauri::Result<()> {
     worded.push(("update", Worded::Item(update_item.clone())));
 
     let tray = TrayIconBuilder::new()
-        .icon(crate::platform::tray_icon(&icon))
-        .icon_as_template(crate::platform::tray_icon_is_template())
+        .icon_templated(crate::platform::tray_icon(&icon))
         .tooltip(crate::app_info::NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)
