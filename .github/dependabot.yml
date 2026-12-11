@@ -10,6 +10,11 @@ updates:
     schedule: { interval: weekly }
     groups:
       rust-small-updates: { update-types: [minor, patch] }
+    ignore:
+      # Tauri's WebView2 library (webview2-com) is built on windows 0.62, and a newer windows crate's types don't fit
+      # it, so the app doesn't compile (nqble/keystroke-overlay#199). Remove this once webview2-com moves on.
+      - dependency-name: windows
+        versions: [">= 0.63"]
   - package-ecosystem: npm
     directory: /
     schedule: { interval: monthly }
