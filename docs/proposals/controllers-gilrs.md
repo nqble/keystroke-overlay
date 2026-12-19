@@ -129,6 +129,11 @@ So with a controller connected the XInput thread wakes about 100 times a second 
 the on/off leak seen without a controller holds: about one busy thread per cycle. Not measured yet: macOS, other
 controllers (PlayStation, Switch).
 
+**Next, the Windows option without a library** (the "Compared with our own code" table under "Dependency review"): a
+second trial, `gamepad/xinput.rs` (cargo feature `gamepad-xinput`, no new crate), where Raw Input wakes the reader and
+XInput is read only then, and XInputGetStateEx is tried for the Home button. To measure the same way
+(docs/DEBUGGING.md).
+
 **Found on the way, not from gilrs:** on Linux X11 the app wakes about 20 times a second while idle, with or without this
 feature. The `global-hotkey` crate behind `tauri-plugin-global-shortcut` runs a thread that sleeps 50 ms in a loop
 (global-hotkey 0.8.0, `platform_impl/x11/mod.rs`), started when the plugin loads even with no pause shortcut set.

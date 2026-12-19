@@ -170,6 +170,23 @@ Each one compared with a run without `KEYOVERLAY_GAMEPAD` (the same build), with
 
 Write the numbers into [the plan](proposals/controllers-gilrs.md) for the maintainer's decision.
 
+### The second trial on Windows: no library
+
+The same measurements for `src-tauri/src/gamepad/xinput.rs`, which reads XInput without gilrs: Raw Input wakes it only
+when a controller sends something or is plugged in or out, then it reads the four XInput slots once. It uses
+XInputGetStateEx when Windows has it, to see the Home button; the event log says which reader it uses. Windows only,
+Xbox-style controllers only.
+
+| Shell | Commands (from the project folder) |
+|---|---|
+| PowerShell | `$env:KEYOVERLAY_GAMEPAD = "xinput"` then `npm run dev:debug -- --features gamepad-xinput` |
+| Command Prompt | `set KEYOVERLAY_GAMEPAD=xinput` then `npm run dev:debug -- --features gamepad-xinput` |
+
+`xinput-cycle` turns it on and off 20 times first, like `cycle`. What to look for: with a controller connected and
+untouched, no thread waking more than about once a second; the thread count after `xinput-cycle` the same as after
+`xinput`; every button, Home included, lighting the trial layout; and the buttons still arriving with a full-screen game
+in front. If no button arrives at all, the controller has no Raw Input (HID) side on that PC: say which controller.
+
 ## Other things that speed up development
 
 - `npm test` runs the Rust unit tests, the UI unit tests, the privacy check and the every-system check (about a minute).
