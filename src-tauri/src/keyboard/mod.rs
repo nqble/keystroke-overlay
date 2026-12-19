@@ -296,7 +296,9 @@ impl Bus {
     /// send all happen under the `held` lock, and `set_paused` takes the same lock, so an event that arrives just as
     /// Pause is pressed can never slip through or leave a stuck key behind.
     fn forward(&self, event: KeyEvent) {
-        if !is_modifier_code(event.code) && !crate::mouse::is_mouse_name(event.code) {
+        // Mouse buttons and controller buttons prove nothing about keyboard capture (see `has_seen_keys`)
+        let is_other_device = crate::mouse::is_mouse_name(event.code) || crate::gamepad::is_controller_name(event.code);
+        if !is_modifier_code(event.code) && !is_other_device {
             self.keys_seen.store(true, Ordering::Relaxed);
         }
         let mut held = self.held.lock().unwrap();
@@ -309,6 +311,12 @@ impl Bus {
             held.remove(event.code);
         }
         let _ = self.tx.send(event); // Err = no listeners; fine.
+    }
+
+    /// The channel every key source sends into. The controller trial sends its buttons here too (gamepad/mod.rs).
+    #[cfg(feature = "gamepad")]
+    pub fn event_sender(&self) -> Sender<KeyEvent> {
+        self.ev_tx.clone()
     }
 
     /// Was keyboard access already on when the app started? See `allowed_at_start`.
