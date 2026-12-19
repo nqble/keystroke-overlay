@@ -142,6 +142,12 @@ export default {
     switch: 'Show my mouse',
     note: 'Clicks and the wheel, in layouts with a mouse (add WASD + mouse from Other layouts on the Layout tab). The app never sees where your pointer is.',
   },
+  // the General tab: general-gamepad.js (ui/settings/tabs/)
+  generalGamepad: {
+    title: 'Controller',
+    switch: 'Show my controller',
+    note: 'Buttons of one game controller, in layouts with a controller (add Controller from Built-in in New layout on the Layout tab). Xbox-style controllers.',
+  },
 
   // the General tab: general-obs-scenes.js (ui/settings/tabs/)
   generalObsScenes: {

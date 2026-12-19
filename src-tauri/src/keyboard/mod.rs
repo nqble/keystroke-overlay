@@ -289,6 +289,8 @@ pub struct Bus {
     watchers: AtomicUsize,
     /// The mouse capture while it is on (mouse/mod.rs): independent of the keyboard method, sending into the same stream.
     mouse: Mutex<Option<crate::mouse::Handle>>,
+    /// The controller capture while it is on (gamepad/mod.rs): likewise independent, into the same stream.
+    gamepad: Mutex<Option<crate::gamepad::Handle>>,
 }
 
 impl Bus {
@@ -296,7 +298,9 @@ impl Bus {
     /// send all happen under the `held` lock, and `set_paused` takes the same lock, so an event that arrives just as
     /// Pause is pressed can never slip through or leave a stuck key behind.
     fn forward(&self, event: KeyEvent) {
-        if !is_modifier_code(event.code) && !crate::mouse::is_mouse_name(event.code) {
+        // Mouse buttons and controller buttons prove nothing about keyboard capture (see `has_seen_keys`)
+        let is_other_device = crate::mouse::is_mouse_name(event.code) || crate::gamepad::is_controller_name(event.code);
+        if !is_modifier_code(event.code) && !is_other_device {
             self.keys_seen.store(true, Ordering::Relaxed);
         }
         let mut held = self.held.lock().unwrap();
@@ -375,7 +379,24 @@ impl Bus {
         if let Some(handle) = mouse.take() {
             handle.stop();
         }
-        self.release_held_mouse();
+        self.release_held(crate::mouse::is_mouse_name);
+        Ok(())
+    }
+
+    /// Turn the controller capture on or off (gamepad/mod.rs), the same way as `set_mouse`. Off lets go of any
+    /// controller button still shown as held.
+    pub fn set_gamepad(&self, on: bool) -> Result<(), String> {
+        let mut gamepad = self.gamepad.lock().unwrap();
+        if on {
+            if gamepad.is_none() {
+                *gamepad = Some(crate::gamepad::start(self.ev_tx.clone())?);
+            }
+            return Ok(());
+        }
+        if let Some(handle) = gamepad.take() {
+            handle.stop();
+        }
+        self.release_held(crate::gamepad::is_controller_name);
         Ok(())
     }
 
@@ -384,15 +405,20 @@ impl Bus {
         self.mouse.lock().unwrap().is_some()
     }
 
-    /// Releases every mouse name still shown as held (a button down when the capture stopped would never get its release).
-    fn release_held_mouse(&self) {
+    /// Is the controller capture running?
+    pub fn gamepad_running(&self) -> bool {
+        self.gamepad.lock().unwrap().is_some()
+    }
+
+    /// Releases every held name of one input (a button down when its capture stopped would never get its release).
+    fn release_held(&self, is_this_input: fn(&str) -> bool) {
         let held: Vec<&'static str> = self
             .held
             .lock()
             .unwrap()
             .iter()
             .copied()
-            .filter(|code| crate::mouse::is_mouse_name(code))
+            .filter(|code| is_this_input(code))
             .collect();
         for code in held {
             let _ = self.ev_tx.send(KeyEvent { down: false, code });
@@ -455,6 +481,7 @@ pub fn start(method: Method) -> Arc<Bus> {
         capture: Mutex::new(Capture { method, source, error }),
         watchers: AtomicUsize::new(0),
         mouse: Mutex::new(None),
+        gamepad: Mutex::new(None),
     });
 
     let dispatch_bus = bus.clone();
@@ -494,6 +521,7 @@ mod tests {
             }),
             watchers: AtomicUsize::new(0),
             mouse: Mutex::new(None),
+            gamepad: Mutex::new(None),
         };
         (bus, stream)
     }
@@ -622,6 +650,40 @@ mod tests {
             .collect();
         released.sort_unstable();
         assert_eq!(released, ["MouseBack", "MouseLeft"]);
+    }
+
+    #[test]
+    fn turning_the_controller_off_lets_go_of_its_buttons_and_leaves_the_rest_alone() {
+        let (bus, stream) = test_bus_with_stream();
+        for code in ["PadA", "PadLT", "MouseLeft", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        assert!(bus.set_gamepad(false).is_ok());
+        let mut released: Vec<&str> = stream
+            .try_iter()
+            .filter(|event| !event.down)
+            .map(|event| event.code)
+            .collect();
+        released.sort_unstable();
+        assert_eq!(released, ["PadA", "PadLT"]);
+    }
+
+    #[test]
+    fn the_controller_is_off_until_it_is_turned_on() {
+        let bus = test_bus();
+        assert!(!bus.gamepad_running());
+        assert!(bus.set_gamepad(false).is_ok()); // already off: nothing happens
+        assert!(!bus.gamepad_running());
+    }
+
+    #[test]
+    fn a_controller_does_not_count_as_proof_that_the_keyboard_works() {
+        let bus = test_bus();
+        bus.forward(KeyEvent {
+            down: true,
+            code: "PadA",
+        });
+        assert!(!bus.has_seen_keys());
     }
 
     #[test]

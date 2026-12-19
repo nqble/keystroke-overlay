@@ -240,6 +240,10 @@
       if (enabled && systemName !== 'windows') throw new Error("Mouse buttons aren't available on this system yet.");
       settings.inputs.mouse.enabled = enabled;
     },
+    set_gamepad_input: ({ enabled }) => {
+      if (enabled && systemName !== 'windows') throw new Error("Controllers aren't available on this system yet.");
+      settings.inputs.gamepad.enabled = enabled;
+    },
     set_port: ({ port }) => `http://127.0.0.1:${port}/`,
     regenerate_link_key: () => `http://127.0.0.1:${window.__SANDBOX_OVERLAY_PORT__}/?key=sandbox${Date.now()}`,
     set_secure_link: ({ enabled }) =>

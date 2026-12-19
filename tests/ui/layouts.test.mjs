@@ -23,8 +23,8 @@ const overlap = (a, b) =>
   a.y < b.y + (b.h ?? 1) - 1e-9 &&
   b.y < a.y + (a.h ?? 1) - 1e-9;
 
-test('there are the thirteen built-in layouts', () => {
-  assert.equal(files.length, 13);
+test('there are the fourteen built-in layouts', () => {
+  assert.equal(files.length, 14);
 });
 
 for (const { file, layout } of layouts) {

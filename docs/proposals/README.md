@@ -16,7 +16,7 @@ the top and a line in this list.
 | [drawn-devices.md](drawn-devices.md) | A drawn mouse and controller on the overlay, Add ▾ in the Keys tab, the Inputs card and the eye button (show or hide each input) | Being built: the eye button and the tray's Show menu done; devices next |
 | [mouse-input.md](mouse-input.md) | Mouse buttons and wheel on the overlay (never the pointer's position) | Built (all eleven steps; Windows, Linux and macOS); kept for the reasoning until the maintainer deletes it, as built proposals are |
 | [interface-languages.md](interface-languages.md) | The settings window, tray menu and first-run setup in other languages: one file per language, translated by DeepL, Microsoft Translator or Index-Translate per language, with Microsoft's terminology | Approved; step 1 being built |
-| [controllers-gilrs.md](controllers-gilrs.md) | Game controller input, with the gilrs library compared to our own code | Proposed; common gamepads first, idle improvements in drawn-devices.md |
+| [controllers.md](controllers.md) | Game controller input, with our own code on each system | Approved, being built; Windows first |
 | [obs-source-events.md](obs-source-events.md) | OBS scene awareness through the Browser source's page API | Scene rules built in v2.0; pausing while hidden is open |
 | [stream-deck-companion.md](stream-deck-companion.md) | Stream Deck control through Bitfocus Companion | Open idea: wanted; how it is built is open |
 | [analog-keys-wooting.md](analog-keys-wooting.md) | Analog key pressure (Wooting Analog SDK) | Open research |

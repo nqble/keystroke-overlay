@@ -1,0 +1,5 @@
+{
+  "id": "controller",
+  "name": "Controller",
+  "keys": [{ "code": "Controller", "label": "", "device": "controller", "x": 0, "y": 0, "w": 5, "h": 3.5 }]
+}

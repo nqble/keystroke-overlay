@@ -21,6 +21,7 @@ code from Linux today, see [CROSS-PLATFORM.md](CROSS-PLATFORM.md).
 | Linux words in the settings window ("Start at login", Super) and Debug-tab memory | works (`ui/settings/system-words.js`, `platform::process_stats`) |
 | Downloads, updates | an AppImage and a .deb on every release from v2.0 (`.github/workflows/linux-app.yml`); the AppImage updates in the app (signed by `linux-publish`), the .deb is download only |
 | Memory given back after the settings window closes | works (`platform::trim_memory`, glibc's `malloc_trim`) |
+| Idle wake-ups on X11 | about 20 a second, measured 2026-10: the `global-hotkey` crate behind `tauri-plugin-global-shortcut` (0.8.0, `platform_impl/x11/mod.rs`) runs a thread that sleeps 50 ms in a loop, started when the plugin loads. The app now loads it only once a shortcut is set (`hotkeys.rs`), so this applies only then |
 
 ## How keys are read
 
