@@ -1,11 +1,13 @@
-//! The pieces the Linux device readers share (`linux_devices.rs` in keyboard/ and mouse/): where the kernel lists input
-//! devices, opening a device file read-only, waiting on many devices and a wake pipe at once with poll(), and the event
-//! mask that keeps unwanted events (a mouse's movement) from even being queued for a reader. Nothing here knows about
-//! keys or mice, and the input-device library (evdev) is not used here: each reader turns the file into a device itself
+//! The pieces the Linux device readers share (`linux_devices.rs` in keyboard/, mouse/ and gamepad/): where the kernel
+//! lists input devices, opening a device file read-only, waiting on many devices and a wake pipe at once with poll(), and
+//! being told when a device is plugged in, and the event mask that keeps unwanted events (a mouse's movement, a
+//! controller's sticks) from even being queued for a reader. Nothing here knows about keys, mice or controllers, and
+//! the input-device library (evdev) is not used here: each reader turns the file into a device itself
 //! (tools/check-privacy.mjs allows evdev only in the `linux_devices.rs` files).
 
-use std::io::{ErrorKind, PipeReader};
-use std::os::fd::{AsRawFd, RawFd};
+use std::ffi::CString;
+use std::io::{ErrorKind, PipeReader, Read};
+use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::path::{Path, PathBuf};
 
 /// Where the kernel lists input devices.
@@ -78,6 +80,46 @@ pub fn wait_for_events(devices: &[RawFd], wake: &PipeReader) -> Option<Vec<bool>
         return None;
     }
     Some(device_fds.iter().map(|fd| fd.revents != 0).collect())
+}
+
+// ---- being told when a device is plugged in (inotify, which std does not wrap either)
+/// inotify_init1's flags: close the file in child processes, and never block on reading it.
+const IN_CLOEXEC: i32 = 0o2_000_000;
+const IN_NONBLOCK: i32 = 0o4_000;
+/// A file was made in the folder, or its permissions changed. A new device file is made first readable by root only;
+/// the system then gives it to the `input` group, which is when it can be opened.
+const IN_CREATE: u32 = 0x100;
+const IN_ATTRIB: u32 = 0x4;
+/// Room for a few dozen notices at once; more are simply read on the next wake.
+const NOTICE_BUFFER: usize = 4096;
+extern "C" {
+    fn inotify_init1(flags: i32) -> i32;
+    fn inotify_add_watch(fd: RawFd, path: *const std::os::raw::c_char, mask: u32) -> i32;
+}
+
+/// A file that becomes readable when a device file appears in /dev/input (or its permissions change). Put it among the
+/// files `wait_for_events` waits on; when it is ready, call `clear_device_notices` and look for the new devices.
+pub fn watch_device_folder() -> std::io::Result<std::fs::File> {
+    // SAFETY: plain system calls; the returned number is checked before it is used as a file.
+    let fd = unsafe { inotify_init1(IN_CLOEXEC | IN_NONBLOCK) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: fd is a new file that nothing else owns; the File closes it when dropped.
+    let file = unsafe { std::fs::File::from_raw_fd(fd) };
+    let folder = CString::new(INPUT_FOLDER).expect("the folder name has no NUL");
+    // SAFETY: `folder` is a valid C string for the whole call.
+    let watch = unsafe { inotify_add_watch(fd, folder.as_ptr(), IN_CREATE | IN_ATTRIB) };
+    if watch < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(file)
+}
+
+/// Reads and drops the waiting notices (they only say that something changed: the caller looks at the folder itself).
+pub fn clear_device_notices(watch: &mut std::fs::File) {
+    let mut buffer = [0u8; NOTICE_BUFFER];
+    while matches!(watch.read(&mut buffer), Ok(read) if read > 0) {}
 }
 
 // ---- the event mask (EVIOCSMASK, Linux 4.4 and newer): which events the kernel queues for one reader

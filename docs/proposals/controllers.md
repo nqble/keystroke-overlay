@@ -1,8 +1,8 @@
 # Proposal: controller input
 
 Status: **Approved, being built** (2026-12-19): our own code on each system, no library
-([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Windows buttons are built** (steps 1 to 4);
-Linux next; macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
+([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Buttons are built on Windows and Linux** (steps 1
+to 5); sticks and triggers as moving values next; macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
 
 This plan says how game controllers reach the overlay: buttons as keys first, then sticks and triggers as moving values.
 It follows [design/future-inputs.md](../design/future-inputs.md) for the names, the protocol, the settings and the
@@ -33,13 +33,13 @@ controllers for writing and can't be stopped on macOS.
 
 ## Each system
 
-| | Windows (built as a trial) | Linux | macOS |
+| | Windows (built) | Linux (built) | macOS |
 |---|---|---|---|
-| Reader | Raw Input (usages 1/5 and 1/4, `RIDEV_INPUTSINK`, `RIDEV_DEVNOTIFY`) wakes a message-only window; it then reads XInput's four slots once | The controllers in `/dev/input` (picked by `BTN_SOUTH` and `ABS_X`), opened **read-only** with the `evdev` crate we already have; `poll()` plus a wake pipe, like `keyboard/linux_devices.rs`; inotify for plug-in | IOHIDManager callbacks (no timer), or Apple's GameController framework (one new crate, needs the maintainer's word) |
+| Reader | Raw Input (usages 1/5 and 1/4, `RIDEV_INPUTSINK`, `RIDEV_DEVNOTIFY`) wakes a message-only window; it then reads XInput's four slots once | The controllers in `/dev/input` (picked by `BTN_SOUTH` and `ABS_X`), opened **read-only** with the `evdev` crate we already have; `poll()` plus a wake pipe, like `mouse/linux_devices.rs`; inotify for plug-in; the sticks masked out (`EVIOCSMASK`) | IOHIDManager callbacks (no timer), or Apple's GameController framework (one new crate, needs the maintainer's word) |
 | Waits | `GetMessageW`: sleeps until a controller sends something | `poll()` in the kernel | The HID run loop |
-| Controllers seen | Xbox-style (XInput) only, at most 4, and only those with a Raw Input (HID) side (the GameSir has one) | Any with a kernel gamepad driver (xpad, hid-playstation, hid-nintendo give standard codes) | Any HID gamepad |
+| Controllers seen | Xbox-style (XInput) only, at most 4, and only those with a Raw Input (HID) side (the GameSir has one) | Any with a kernel gamepad driver (xpad, hid-playstation, hid-nintendo give standard codes); X and Y by the maker (`evdev_bits.rs`) | Any HID gamepad |
 | Home | XInputGetStateEx (undocumented, in every xinput1_4.dll) | `BTN_MODE` | to check |
-| Permission | none | most desktops give the person at the computer controllers through systemd's `uaccess`; else the `input` group, like the keyboard | to check: Input Monitoring is most likely not needed |
+| Permission | none | most desktops give the person at the computer controllers through systemd's `uaccess`; else the `input` group, which the error names (only when a controller exists and is locked) | to check: Input Monitoring is most likely not needed |
 | New crate | none | none | none, or one |
 
 **Measured on Windows** (2026-12-19, Windows 11, a GameSir controller made for Xbox, connected and untouched, a debug
@@ -50,8 +50,9 @@ docs/DEBUGGING.md, "Trying controller input".
 ## How it works
 
 - **Code:** `src-tauri/src/gamepad/`: `names.rs` (our buttons and their names), `held.rs` (which are held, so none stays
-  lit when its controller goes away), `xinput_bits.rs` (XInput's button word and triggers → pressed and released), and
-  one file per system's reader (`xinput.rs` on Windows). The plain-logic files are tested on every system.
+  lit when its controller goes away), `xinput_bits.rs` (XInput's button word and triggers → pressed and released),
+  `evdev_bits.rs` (Linux's event codes, hat and trigger axes → buttons), and one file per system's reader (`xinput.rs`
+  on Windows, `linux_devices.rs` on Linux). The plain-logic files are tested on every system.
 - **Start and stop:** like the mouse. `keyboard::Bus::set_gamepad(on)` starts or stops the reader and releases any `Pad…`
   name still held; the command `set_gamepad_input(enabled)` calls it and saves `inputs.gamepad.enabled` only on success;
   `main.rs` starts it at launch when the setting is on.
@@ -60,7 +61,8 @@ docs/DEBUGGING.md, "Trying controller input".
 - **Triggers** count as pressed from half way and as released below 0.4, so a trigger resting near half way doesn't flicker.
 - **Sticks and triggers as moving values** (future-inputs.md §3, the `a` message: `{"t":"a","k":"PadStickL","x":0.42,"y":-1}`)
   come later, as their own step: rounded to 2 decimals, at most 60 messages a second per control, the last value always
-  sent, a resync after `snap`. On Windows a stick moving makes Raw Input reports, so the reader is woken by it too.
+  sent, a resync after `snap`. On Windows a stick moving makes Raw Input reports, so the reader is woken by it too; on
+  Linux the stick axes are added to the event mask then.
 
 ## Settings
 
@@ -70,8 +72,8 @@ docs/DEBUGGING.md, "Trying controller input".
 ## Settings window
 
 - A **Controller** card in General after **Mouse**, built like `general-mouse.js`: switch **Show my controller**
-  (`data-test="gamepad-switch"`), the error line (`data-test="gamepad-error"`), and a note: "Buttons of one controller, in
-  layouts with a controller. On Windows, Xbox-style controllers." Words in `ui/settings/locales/en.js`.
+  (`data-test="gamepad-switch"`), the error line (`data-test="gamepad-error"`), and a note (buttons of one controller,
+  named as on an Xbox controller, in layouts with a controller). Words in `ui/settings/locales/en.js`.
 - On a system without a reader the switch turns back off and the error says "Controllers aren't available on this system yet."
 
 ## Privacy
@@ -86,10 +88,11 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 
 ## Tests
 
-- Unit (every system): names, held buttons, XInput bits and trigger thresholds (built); the setting's default and
-  sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names.
-- Linux CI: a virtual controller made with uinput in a `#[cfg(test)]` module, like the virtual keyboard: press A, expect
-  `PadA` down and up; plug in after start; after stop no open device and the thread count back where it was.
+- Unit (every system): names, held buttons, XInput bits, Linux codes and trigger thresholds; the setting's default and
+  sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names (built).
+- Linux CI (built): a virtual Xbox 360 controller made with uinput in a `#[cfg(test)]` module, like the virtual mouse:
+  buttons, D-pad and a trigger arrive, unplugging lets go, one plugged in after the start is picked up, moving both
+  sticks never wakes the reader, and without the input group the error says so.
 - Windows: the e2e `inputs` suite checks the switch and that turning it off ends the thread. Pressing a button from a test
   needs a virtual controller driver (ViGEmBus) on the runner: open question 2. Until then a manual check with a real
   controller (buttons, a game in front, on/off ten times, idle CPU).
@@ -105,7 +108,8 @@ Each step is one small commit with `npm test` and the checks between steps.
    (built). Still to do: the General tab's visual baseline (`npm run test:visual`, Windows).
 4. ~~PRIVACY.md, USER-GUIDE.md, README.md, future-inputs.md status~~ (done); the privacy check refuses anything sent to a
    controller (`CONTROLLER_SEND`).
-5. Linux reader with the CI virtual-controller tests.
+5. ~~Linux reader with the CI virtual-controller tests~~ (built). Still to do: a check with a real controller on a
+   Linux PC.
 6. Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks).
 7. macOS: the maintainer decides IOHIDManager or GameController.
 

@@ -16,6 +16,7 @@ code from Linux today, see [CROSS-PLATFORM.md](CROSS-PLATFORM.md).
 | Tray icon | works where the desktop shows tray icons (GNOME needs the "AppIndicator" extension) |
 | **Keyboard capture, X11** | **works**: the Standard method (`keyboard/x11.rs`) |
 | Mouse buttons and wheel (off by default) | built: X11 reads XInput2 raw button events (`mouse/x11.rs`), Wayland reads the mice in `/dev/input` (`mouse/linux_devices.rs`, same `input` group); movement is never received (see below); tested in CI against Xvfb and a virtual mouse |
+| Controller buttons (off by default) | built: X11 and Wayland read the controllers in `/dev/input` (`gamepad/linux_devices.rs`); the sticks are never received (see below); tested in CI against a virtual controller |
 | Keyboard capture, Wayland | built on v2.0: the Standard method reads the keyboard devices (`keyboard/linux_devices.rs`), which needs the `input` group; the settings window explains it |
 | Key labels that follow the keyboard layout, live | works on X11 (`keyboard/x11_labels.rs`, XKB): tested against Xvfb by changing the key map (also in CI); switching between two layout groups not yet seen, because Xvfb does not switch groups for typed keys. On Wayland the labels come from XWayland when it runs, otherwise the layout's own labels |
 | Linux words in the settings window ("Start at login", Super) and Debug-tab memory | works (`ui/settings/system-words.js`, `platform::process_stats`) |
@@ -75,6 +76,24 @@ The same two methods, for the mouse buttons and the wheel only ([proposals/mouse
 - CI: the x11 job turns the input on in the installed app and clicks buttons 1 2 3 4 5 8 9 with `xdotool`, then moves the pointer and
   expects nothing; the wayland job runs the device tests on a uinput virtual mouse (every button and wheel direction, no wake while
   it moves 1,000 times, and the missing-permission error).
+
+### The controller (buttons; off by default)
+
+One method on X11 and Wayland ([proposals/controllers.md](proposals/controllers.md)): `gamepad/linux_devices.rs` opens the
+devices with `BTN_SOUTH` and `ABS_X` read-only, never grabbed, in one `poll()` thread with the wake pipe. What the events mean
+is in `gamepad/evdev_bits.rs`, tested on every system.
+
+- **The sticks:** the event mask is set to the keys, the D-pad hat and the trigger axes, so moving a stick neither queues
+  events for the app nor wakes it.
+- **Plugged in later:** the thread also watches `/dev/input` with inotify (`linux_poll.rs`) and opens a controller when its
+  file appears or becomes readable. Only the first controller opened is shown.
+- **Permission:** most desktops give the person at the computer the controllers (systemd's `uaccess`), so the `input` group
+  is often not needed. The "no permission" error is shown only when a controller exists and can't be opened; other locked
+  devices are told apart through their capabilities in `/sys/class/input`, which everyone can read.
+- **X and Y:** the kernel's codes 0x133 and 0x134 mean X and Y on Xbox drivers but the top and left buttons on Sony's;
+  `face_layout` picks by the maker number. Other makers are read as Xbox-style.
+- CI: the wayland job runs the device tests on a uinput virtual Xbox 360 controller (buttons, D-pad, a trigger, a release on
+  unplug, one plugged in after the start, no wake while both sticks move 1,000 times, and the missing-permission error).
 
 ### Linux packaging and release
 

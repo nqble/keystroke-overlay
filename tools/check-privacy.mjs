@@ -5,7 +5,7 @@
 //   * asks where the mouse pointer is or how it moves (the mouse input reads buttons and the wheel only)
 //   * sends anything to a game controller (rumble): the controller input only reads buttons
 //   * does more than listen on macOS: a key-event tap that is not listen-only, or injected key events
-//   * does more than read the keyboards on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
+//   * does more than read the input devices on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
 //   * logs/prints anything (a log line is how keystrokes usually leak)
 //   * makes the UI call an external address, or open a WebSocket to anything but its own server
 //   * registers global shortcuts anywhere but hotkeys.rs (which registers only the one the user chose)
@@ -85,7 +85,11 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
       bad(file, n, 'a movement code in mouse/ outside the line that masks it out (EVIOCSMASK)');
   });
   scan(file, text, LINUX_DEVICES, (n) => {
-    const allowed = ['src-tauri/src/keyboard/linux_devices.rs', 'src-tauri/src/mouse/linux_devices.rs'];
+    const allowed = [
+      'src-tauri/src/keyboard/linux_devices.rs',
+      'src-tauri/src/mouse/linux_devices.rs',
+      'src-tauri/src/gamepad/linux_devices.rs',
+    ];
     if (!allowed.includes(file)) bad(file, n, 'input devices read outside the linux_devices.rs files');
   });
   scan(file, text, LOG, (n) => bad(file, n, 'logging/printing is not allowed (keystrokes could leak)'));
