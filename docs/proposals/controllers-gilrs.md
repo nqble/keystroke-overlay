@@ -109,8 +109,25 @@ threads, unless the thread is started once and kept, or the backend is fixed ups
 that clock moves in 15.6 ms steps; the switch counts are the useful number, and a finer tool (Process Explorer or a
 performance trace) is needed for a CPU figure.
 
-**Not measured yet** (needs a controller): one connected controller left untouched; whether A shows as `PadA`; the trial
-layout lighting in the overlay; buttons with a full-screen game in front; macOS.
+**Measured on Windows with a controller** (2026-12-19, Windows 11, a GameSir controller made for Xbox (XInput), the
+trial ported to current main, a debug build with `--features gamepad`, the settings window closed):
+
+- **Buttons:** A, B, X, Y, LB, RB, LT, RT, Back, Start, the D-pad, LS and RS all arrive with the right names (A shows as
+  `PadA`) and light the trial layout. **`PadHome` never arrived**: either this controller doesn't report Guide through
+  XInput, or gilrs's XInput backend doesn't read it (the documented XInput API has no Guide button). Not yet tried with
+  another controller.
+- **A full-screen game in front:** the buttons still reached the overlay.
+- **Idle, controller connected and untouched,** 30-second samples:
+
+| | Threads | CPU per 30 s | Busiest thread's context switches a second | Whole app's context switches a second |
+|---|---|---|---|---|
+| `KEYOVERLAY_GAMEPAD` not set | 16 to 18 | 0 ms | about 8 | about 11 |
+| `KEYOVERLAY_GAMEPAD=1` | 17 to 22 | 31 to 156 ms | **about 99** | about 103 |
+| `KEYOVERLAY_GAMEPAD=cycle` (20 on/off cycles, then on) | 39 to 42 | about 1,500 ms (about 5% of one core) | | |
+
+So with a controller connected the XInput thread wakes about 100 times a second and the app is no longer at 0% CPU, and
+the on/off leak seen without a controller holds: about one busy thread per cycle. Not measured yet: macOS, other
+controllers (PlayStation, Switch).
 
 **Found on the way, not from gilrs:** on Linux X11 the app wakes about 20 times a second while idle, with or without this
 feature. The `global-hotkey` crate behind `tauri-plugin-global-shortcut` runs a thread that sleeps 50 ms in a loop
