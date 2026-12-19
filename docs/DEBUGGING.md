@@ -85,11 +85,16 @@ the steps.
 
 ## Trying controller input
 
-Controller buttons on Windows, read with our own code ([the plan](proposals/controllers.md)): Raw Input wakes the app
-only when a controller sends something or is plugged in or out, then it reads the four XInput slots once, so nothing
-polls. Buttons light the keys named `PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger
-counts as pressed past half way. It uses XInputGetStateEx when Windows has it, to see the Home button; the event log
-says which reader it uses. Xbox-style controllers only; Linux and macOS answer "not available on this system yet".
+Controller buttons, read with our own code ([the plan](proposals/controllers.md)). Buttons light the keys named
+`PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger counts as pressed past half way.
+
+- **Windows:** Raw Input wakes the app only when a controller sends something or is plugged in or out, then it reads
+  the four XInput slots once, so nothing polls. It uses XInputGetStateEx when Windows has it, to see the Home button;
+  the event log says which reader it uses. Xbox-style controllers only.
+- **Linux:** the controllers in `/dev/input` (`gamepad/linux_devices.rs`), read-only, one `poll()` thread that also
+  watches the folder for a controller switched on later. The sticks are masked out (`EVIOCSMASK`), so moving them
+  wakes nothing; `evtest` shows what a controller sends if a button lights the wrong key.
+- **macOS** answers "not available on this system yet".
 
 Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs. Until the settings window
 has its switch, turn it on from the debugging connection: `window.__TAURI__.core.invoke("set_gamepad_input", { enabled:

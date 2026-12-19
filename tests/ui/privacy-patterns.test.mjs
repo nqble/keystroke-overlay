@@ -210,6 +210,8 @@ test('sending anything to a game controller is caught, and reading one is not', 
     'XInputSetState(0, &mut vibration);',
     'let mut rumble = XINPUT_VIBRATION::default();',
     'ioctl(fd, EVIOCSFF, &effect);',
+    'let effect = pad.device.upload_ff_effect(data)?;',
+    'device.set_ff_gain(0xffff)?;',
   ]) {
     assert.match(line, CONTROLLER_SEND, line);
   }

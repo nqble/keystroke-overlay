@@ -55,13 +55,15 @@ the mouse moves; on macOS its event tap is asked only for button presses and rel
 stays in memory, like keys, and Pause drops them too. While the mouse is off, nothing runs and nothing is registered.
 The check in `tools/check-privacy.mjs` fails the build if the code ever asks for the pointer's position or movement.
 
-On Windows the app can also show one **game controller** (off by default). With it on, the app also sees **which
-controller button is pressed or released** (a trigger counts as a button from half way), in any program, and nothing
-else: never the controller's name, serial number or battery, and nothing is ever sent to the controller (no rumble).
-Raw Input only wakes the app when a controller sends something; the app never reads that record itself, it then asks
-XInput which buttons are down. Which buttons are held right now stays in memory, like keys, and Pause drops them too.
-While the controller is off, nothing runs and nothing is registered. On macOS and Linux the switch says it isn't
-available yet.
+On Windows and Linux the app can also show one **game controller** (off by default). With it on, the app also sees
+**which controller button is pressed or released** (a trigger counts as a button from half way), in any program, and
+nothing else: never where the sticks point, the controller's name, serial number or battery, and nothing is ever sent
+to the controller (no rumble, no lights). On Windows, Raw Input only wakes the app when a controller sends something;
+the app never reads that record itself, it then asks XInput which buttons are down. On Linux the app opens the
+controllers in `/dev/input` **read-only** and asks the kernel to hold back the sticks' movement, so it gets the buttons,
+the D-pad and the triggers only. Which buttons are held right now stays in memory, like keys, and Pause drops them too.
+While the controller is off, nothing runs, nothing is registered and no device is open. On macOS the switch says it
+isn't available yet.
 
 Use **Pause overlay** (tray menu) whenever you are about to type something private on stream. While paused, the app
 forwards nothing at all.

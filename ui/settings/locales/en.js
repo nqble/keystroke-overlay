@@ -146,7 +146,7 @@ export default {
   generalGamepad: {
     title: 'Controller',
     switch: 'Show my controller',
-    note: 'Buttons of one game controller, in layouts with a controller (add Controller from Built-in in New layout on the Layout tab). Xbox-style controllers.',
+    note: 'Buttons of one game controller, named as on an Xbox controller, in layouts with a controller (add Controller from Built-in in New layout on the Layout tab).',
   },
 
   // the General tab: general-obs-scenes.js (ui/settings/tabs/)

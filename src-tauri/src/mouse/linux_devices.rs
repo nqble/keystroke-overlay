@@ -8,7 +8,7 @@
 //! **Movement never reaches the app.** The kernel keeps an event mask per reader (`EVIOCSMASK`, Linux 4.4 and newer).
 //! It is set so that this reader gets button presses and the two wheel codes only: the pointer's axes are not queued for
 //! our file at all, and poll() does not wake when the mouse moves. `evdev` has no wrapper for the ioctl, so it is
-//! declared here like the poll binding. If a kernel refuses the mask, movement events are read and dropped unread
+//! declared in linux_poll.rs next to the poll binding. If a kernel refuses the mask, movement events are read and dropped unread
 //! (only buttons and wheel codes are ever looked at), and the Debug event log says so once.
 //!
 //! Touchpads are skipped: their clicks are taps the compositor makes, and they scroll continuously, not in notches.
@@ -17,7 +17,10 @@
 use super::names;
 use super::wheel::Throttle;
 use crate::keyboard::KeyEvent;
-use crate::linux_poll::{event_files, is_denied, open_read_only as open_file, wait_for_events, SYN_DROPPED};
+use crate::linux_poll::{
+    event_files, every_key_mask, is_denied, mask_with, open_read_only as open_file, set_event_mask, wait_for_events,
+    EV_ABS, EV_KEY, EV_REL, SYN_DROPPED,
+};
 use evdev::raw_stream::RawDevice;
 use evdev::{EventType, KeyCode};
 use std::collections::HashSet;
@@ -36,43 +39,9 @@ pub const NO_PERMISSION: &str = "no permission to read the mice (the input group
 const NO_MOUSE: &str = "no mouse found in /dev/input";
 
 // ---- the event mask: buttons and the wheel only
-/// `_IOW('E', 0x93, struct input_mask)` from linux/input.h (the struct is 16 bytes).
-const EVIOCSMASK: std::os::raw::c_ulong = 0x4010_4593;
-/// Event types (linux/input-event-codes.h).
-const EV_KEY: u32 = 0x01;
-const EV_REL: u32 = 0x02;
-const EV_ABS: u32 = 0x03;
-/// The key codes go up to KEY_MAX (0x2ff): the mask has one bit for each.
-const KEY_BITS: usize = 0x300;
 /// The wheel's two relative codes: one notch up or down, one notch sideways.
 const REL_HWHEEL: u16 = 0x06;
 const REL_WHEEL: u16 = 0x08;
-
-/// `struct input_mask` of linux/input.h: which codes of one event type a reader wants.
-#[repr(C)]
-struct InputMask {
-    event_type: u32,
-    codes_size: u32,
-    codes_ptr: u64,
-}
-extern "C" {
-    fn ioctl(fd: RawFd, request: std::os::raw::c_ulong, ...) -> i32;
-}
-
-/// A bit mask of `bits` bits with the given codes set (little-endian bytes, as the kernel reads them). The kernel wants
-/// the size in whole machine words (8 bytes) and refuses anything else with EINVAL, so it is rounded up with zeros.
-fn mask_with(bits: usize, codes: &[u16]) -> Vec<u8> {
-    let mut mask = vec![0u8; bits.div_ceil(64) * 8];
-    for &code in codes {
-        mask[usize::from(code) / 8] |= 1 << (code % 8);
-    }
-    mask
-}
-
-/// Every key and button code.
-fn all_keys_mask() -> Vec<u8> {
-    vec![0xff; KEY_BITS / 8]
-}
 
 /// The two wheel codes and nothing else of the relative axes.
 fn wheel_mask() -> Vec<u8> {
@@ -84,27 +53,12 @@ fn no_axes_mask() -> Vec<u8> {
     vec![0u8; 8]
 }
 
-fn set_mask(fd: RawFd, event_type: u32, codes: &[u8]) -> std::io::Result<()> {
-    let mask = InputMask {
-        event_type,
-        codes_size: codes.len() as u32,
-        codes_ptr: codes.as_ptr() as u64,
-    };
-    // SAFETY: `mask` and the bytes it points to live for the whole call; the ioctl only reads them.
-    let result = unsafe { ioctl(fd, EVIOCSMASK, &mask as *const InputMask) };
-    if result == 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error())
-    }
-}
-
 /// Tells the kernel this reader wants button presses and the wheel, nothing else. The error is the kernel's refusal.
 fn mask_out_movement(device: &RawDevice) -> std::io::Result<()> {
     let fd = device.as_raw_fd();
-    set_mask(fd, EV_KEY, &all_keys_mask())?;
-    set_mask(fd, EV_REL, &wheel_mask())?;
-    set_mask(fd, EV_ABS, &no_axes_mask())
+    set_event_mask(fd, EV_KEY, &every_key_mask())?;
+    set_event_mask(fd, EV_REL, &wheel_mask())?;
+    set_event_mask(fd, EV_ABS, &no_axes_mask())
 }
 
 // ---- finding the mice
@@ -297,26 +251,14 @@ mod tests {
             vec![0x40, 0x01, 0, 0, 0, 0, 0, 0],
             "REL_HWHEEL (6) and REL_WHEEL (8), no other axis"
         );
-        for mask in [all_keys_mask(), wheel_mask(), no_axes_mask()] {
+        for mask in [wheel_mask(), no_axes_mask()] {
             assert_eq!(mask.len() % 8, 0, "the kernel refuses a mask that is not whole words");
         }
-        assert!(all_keys_mask().iter().all(|byte| *byte == 0xff));
-        assert_eq!(all_keys_mask().len() * 8, KEY_BITS);
         assert!(no_axes_mask().iter().all(|byte| *byte == 0));
         assert!(
             !no_axes_mask().is_empty(),
             "an empty mask would mean no mask: every axis would come through"
         );
-    }
-
-    #[test]
-    fn the_ioctl_number_is_the_kernels() {
-        // _IOW('E', 0x93, 16 bytes): direction write (1) << 30, size << 16, type 'E' << 8, number 0x93
-        assert_eq!(
-            EVIOCSMASK,
-            (1 << 30) | (16 << 16) | (std::os::raw::c_ulong::from(b'E') << 8) | 0x93
-        );
-        assert_eq!(std::mem::size_of::<InputMask>(), 16);
     }
 
     /// A recorded stream: a click, a move, a notch up, a scroll the other way, a sideways notch, the release, and the

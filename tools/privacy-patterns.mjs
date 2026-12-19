@@ -36,8 +36,8 @@ export const MAC_ACTIVE =
 export const LINUX_ACTIVE = /\.grab\s*\(|RawDevice::open|Device::open|\bVirtualDevice\w*|\buinput\b|\.send_events\s*\(/;
 
 /**
- * The input-device library. Allowed only in src-tauri/src/keyboard/linux_devices.rs and
- * src-tauri/src/mouse/linux_devices.rs, which open devices read-only.
+ * The input-device library. Allowed only in the `linux_devices.rs` files of src-tauri/src/keyboard/, mouse/ and gamepad/,
+ * which open devices read-only.
  */
 export const LINUX_DEVICES = /\bevdev::/;
 
@@ -61,11 +61,12 @@ export const POINTER_POSITION =
 export const MOUSE_MOVEMENT_CODES = /\b(REL_X|REL_Y|ABS_X|ABS_Y)\b/;
 
 /**
- * Sending anything to a game controller: XInput's rumble call (`XInputSetState`) and the Linux force-feedback upload
- * (`EVIOCSFF`). The controller input only reads buttons (docs/proposals/controllers.md), so none of this is allowed
- * anywhere in the app's Rust code.
+ * Sending anything to a game controller: XInput's rumble call (`XInputSetState`), the Linux force-feedback upload
+ * (`EVIOCSFF`) and the input-device library's force-feedback methods. The controller input only reads buttons
+ * (docs/proposals/controllers.md), so none of this is allowed anywhere in the app's Rust code.
  */
-export const CONTROLLER_SEND = /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION)\b/;
+export const CONTROLLER_SEND =
+  /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION|upload_ff_effect|set_ff_gain|set_ff_autocenter)\b/;
 
 /** Logging and printing: a log line is how keystrokes usually leak. Never allowed. */
 export const LOG = /\b(println!|eprintln!|print!|eprint!|dbg!|log::|tracing::|env_logger)/;
