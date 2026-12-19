@@ -42,7 +42,7 @@ keystroke-overlay/
 │       │   └── macos_labels.rs macOS: what each typing key prints on the user's keyboard (key labels for other languages)
 │       ├── linux_poll.rs   Linux: what the device readers (keyboard, mouse, controller) share: the device folder, opening read-only, poll() with a wake pipe, the plug-in watch, the event mask
 │       ├── mouse/          mouse buttons and wheel (plan: docs/proposals/mouse-input.md); off by default (inputs.mouse.enabled); the Windows, Linux and macOS methods work
-│       ├── gamepad/        one game controller's buttons (docs/proposals/controllers.md); off by default (inputs.gamepad.enabled); Windows: Raw Input wakes it, then it reads XInput; Linux: the controllers in /dev/input, read-only; macOS not yet
+│       ├── gamepad/        one game controller's buttons (docs/proposals/controllers.md); off by default (inputs.gamepad.enabled); buttons, sticks and triggers; Windows: Raw Input wakes it, then it reads XInput; Linux: the controllers in /dev/input, read-only; analog.rs throttles stick and trigger values; macOS not yet
 │       │   ├── names.rs      every system's button and wheel codes -> our names (Windows, X11, evdev, macOS; tested everywhere)
 │       │   ├── wheel.rs      wheel turns -> whole notches, and one press per direction per MIN_TAP_MS (tested everywhere)
 │       │   ├── rawinput.rs   the Windows method: Raw Input (started by Bus::set_mouse, the command set_mouse_input)
@@ -84,7 +84,7 @@ keystroke-overlay/
     │   ├── layouts/*.json     one file per keyboard layout
     │   ├── animations/*.js    one file per animation
     │   ├── themes/*.js        one file per built-in theme
-    │   └── registry.js, overlay.js, overlay.css, index.html, fit.js (fit in the OBS box), turn.js (turned keys: angle and covered box), structure.js (when the keys are rebuilt), input-kinds.js (which input a key belongs to, for hiding a whole input), devices.js and devices/*.svg (drawn mice and controllers), lit-elements.js (what lights for each key code: a key and any drawn part with that code), taps.js (a tap, such as a wheel notch or PrintScreen, shows for at least 100 ms), obs-source.js (OBS scene rules, inside OBS only)
+    │   └── registry.js, overlay.js, overlay.css, index.html, fit.js (fit in the OBS box), turn.js (turned keys: angle and covered box), structure.js (when the keys are rebuilt), input-kinds.js (which input a key belongs to, for hiding a whole input), devices.js and devices/*.svg (drawn mice and controllers), analog.js (moves a drawn controller's sticks and fills its triggers), lit-elements.js (what lights for each key code: a key and any drawn part with that code), taps.js (a tap, such as a wheel notch or PrintScreen, shows for at least 100 ms), obs-source.js (OBS scene rules, inside OBS only)
     ├── globals.d.ts      type hints for npm run check:types (window.__TAURI__ and friends)
     └── settings/         the settings window: plain ES modules, one job per file (settings.js is the entry point)
         ├── index.html     the window's page; logo.png

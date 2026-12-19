@@ -4,10 +4,9 @@
 //! Buttons are named by their place on an Xbox-style controller (A is the bottom face button, whatever the controller
 //! prints on it), which is also how XInput and Linux's gamepad codes name them. `PadButton` is our own copy of that list, so this
 //! table is built and tested in every build. Each system's method turns its own buttons into these
-//! (xinput_bits.rs on Windows).
+//! (xinput_bits.rs on Windows, evdev_bits.rs on Linux).
 //!
-//! Sticks and triggers as moving values (`PadStickL`, the `a` message) are not here yet: the trial sends buttons only
-//! (docs/proposals/controllers.md).
+//! Sticks and triggers as moving values (`PadStickL`, the `a` message) are in analog.rs.
 
 /// One controller button, by its place on an Xbox-style controller.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

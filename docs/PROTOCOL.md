@@ -42,9 +42,11 @@ Every message is one JSON object in a text frame with a type field `t`.
 
 | Message | Meaning |
 |---|---|
-| `{"t":"snap","down":["KeyW","ShiftLeft"]}` | Full state: exactly the keys held down right now. Sent first on connect, and again to resynchronize after a client falls behind. Replace your state with it. |
+| `{"t":"snap","down":["KeyW","ShiftLeft"],"analog":[]}` | Full state: exactly the keys held down right now, and in `analog` the controller sticks and triggers not at rest (each an `a` message as below; a missing or empty list means all at rest). Sent first on connect, and again to resynchronize after a client falls behind. Replace your state with it. |
 | `{"t":"d","k":"KeyW"}` | Key **down**. |
 | `{"t":"u","k":"KeyW"}` | Key **up**. |
+| `{"t":"a","k":"PadStickL","x":0.42,"y":-1}` | A controller stick moved: `x` and `y` from -1 to 1, right and down positive. `PadStickL` or `PadStickR`. |
+| `{"t":"a","k":"PadRT","v":0.8}` | A controller trigger moved: `v` from 0 (at rest) to 1. `PadLT` or `PadRT`. Past half way the trigger is also held, as a `d` for its name. |
 | `{"t":"cfg","s":<public settings>,"paused":false}` | Settings changed (or the pause state changed). Redraw. |
 | `{"t":"assets"}` | Fonts, layouts or modules changed. Re-fetch `/api/layouts`, `/api/modules`, `/api/fonts`. |
 
@@ -53,9 +55,11 @@ Key names follow the browser's `KeyboardEvent.code` (for example `KeyW`, `Digit1
 `src-tauri/src/keyboard/keymap.rs`, shared by both Windows capture methods so they all name keys the same way; `keyboard/linux_keys.rs` (Linux) and
 `keyboard/macos_keys.rs` (macOS) give the same names.
 
-**Reserved for the future** (not sent yet): mouse and controller buttons will use these same `d` / `u` / `snap` messages
-with names like `MouseLeft` and `PadA`, and analog controls (sticks, triggers) will use `{"t":"a",…}`. Clients must
-ignore message types they don't know. See [design/future-inputs.md](design/future-inputs.md).
+Mouse and controller buttons use the same `d` / `u` / `snap` messages, with names like `MouseLeft` and `PadA`
+([design/future-inputs.md](design/future-inputs.md)). Stick and trigger values (`a`) come only while the controller
+input is on and the stick or trigger moves: rounded to 2 decimals, at most about 60 a second for each, and always ending
+on the last value (a stick back in the middle sends `x` and `y` 0). Clients must ignore message types and fields they
+don't know.
 
 ### Behavior you can rely on
 - **Repeats are filtered.** Holding a key sends one `d`, not a stream of them.

@@ -1,4 +1,4 @@
-//! Windows: controller buttons with no library (docs/proposals/controllers.md). Started and stopped by the Bus
+//! Windows: controller buttons, sticks and triggers with no library (docs/proposals/controllers.md). Started and stopped by the Bus
 //! (`keyboard::Bus::set_gamepad`) while `inputs.gamepad.enabled` is on.
 //!
 //! Why: XInput can only be polled; a library that polls it every 10 ms wakes the app about 100 times a second
@@ -12,15 +12,19 @@
 //! (undocumented, ordinal 100), which does; it is used when present, and the event log says which one is used.
 //! Only Xbox-style controllers that also have a Raw Input (HID) side wake the reader (the decision's Consequences).
 //!
-//! Privacy: only button names, in memory, down the keyboard's channel. The event log says when a slot connects or
+//! A stick moving makes Raw Input reports too, so it wakes the reader while it moves (and only then); its values go out
+//! through `analog::AnalogState` (dead zone, rounding) and are throttled by the Bus.
+//!
+//! Privacy: only button names and stick and trigger values, in memory, down the app's own channels. The event log says when a slot connects or
 //! disconnects and which reader is used, never a button or a controller's name.
 
+use super::analog::AnalogState;
 use super::held::HeldButtons;
 use super::xinput_bits::{self, Pressed, EMPTY_SLOT_CHECK, MAX_PADS};
-use crate::keyboard::KeyEvent;
+use super::Output;
 use std::cell::RefCell;
 use std::mem::size_of;
-use std::sync::mpsc::{sync_channel, Sender};
+use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
 use std::time::Instant;
 use windows::core::{s, w, PCSTR};
@@ -51,7 +55,7 @@ struct PadReading {
     buttons: u16,
     left_trigger: u8,
     right_trigger: u8,
-    /// The sticks: in the layout, never read yet (moving values are a later step of the plan).
+    /// The sticks: left x and y, right x and y, from -32768 to 32767 (up is positive here).
     sticks: [i16; 4],
     reserved: u32,
 }
@@ -60,8 +64,10 @@ type GetState = unsafe extern "system" fn(u32, *mut PadReading) -> u32;
 
 /// Everything the window procedure needs, kept on the capture thread.
 struct State {
-    tx: Sender<KeyEvent>,
+    output: Output,
     held: HeldButtons,
+    /// The sticks and triggers of the shown controller, as last sent.
+    analog: AnalogState,
     /// For each XInput slot: None if nothing is connected there, else the buttons down at its last reading.
     pads: [Option<Pressed>; MAX_PADS],
     get_state: GetState,
@@ -89,13 +95,13 @@ impl Handle {
     }
 }
 
-/// Starts reading controllers: button presses and releases go to `tx` as key events.
-pub fn start(tx: Sender<KeyEvent>) -> Result<Handle, String> {
+/// Starts reading controllers: button presses and releases, and stick and trigger values, go to `output`.
+pub fn start(output: Output) -> Result<Handle, String> {
     let get_state = load_reader()?;
     let (ready_tx, ready_rx) = sync_channel::<Result<u32, String>>(1);
     let join = std::thread::Builder::new()
         .name("gamepad-xinput".into())
-        .spawn(move || run_thread(tx, get_state, &ready_tx))
+        .spawn(move || run_thread(output, get_state, &ready_tx))
         .map_err(|error| error.to_string())?;
     match ready_rx.recv() {
         Ok(Ok(thread_id)) => Ok(Handle { thread_id, join }),
@@ -128,10 +134,11 @@ fn load_reader() -> Result<GetState, String> {
 }
 
 /// The controller thread: a message-only window registered for controller input, then the message loop until WM_QUIT.
-fn run_thread(tx: Sender<KeyEvent>, get_state: GetState, ready_tx: &std::sync::mpsc::SyncSender<Result<u32, String>>) {
+fn run_thread(output: Output, get_state: GetState, ready_tx: &std::sync::mpsc::SyncSender<Result<u32, String>>) {
     let state = State {
-        tx,
+        output,
         held: HeldButtons::default(),
+        analog: AnalogState::default(),
         pads: [None; MAX_PADS],
         get_state,
         empty_checked: Instant::now(),
@@ -200,14 +207,13 @@ fn registrations(flags: RAWINPUTDEVICE_FLAGS, hwnd: HWND) -> [RAWINPUTDEVICE; 2]
     })
 }
 
-/// Stopped: let go of any button still shown as down, then remove the registration and the window, so a later start
+/// Stopped: let go of any button still shown as down and any stick still pushed, then remove the registration and the window, so a later start
 /// begins from a clean slate.
 fn clean_up(hwnd: HWND) {
     STATE.with(|slot| {
         if let Some(mut state) = slot.borrow_mut().take() {
-            for key_event in state.held.release_all() {
-                let _ = state.tx.send(key_event);
-            }
+            state.output.send_keys(state.held.release_all());
+            state.output.send_analog(state.analog.center_all());
         }
     });
     unsafe {
@@ -238,21 +244,19 @@ fn read_pads(plugged: bool) {
             state.empty_checked = Instant::now();
         }
         for pad in xinput_bits::slots_to_read(&state.pads, check_empty) {
-            for key_event in state.read_one(pad) {
-                let _ = state.tx.send(key_event);
-            }
+            state.read_one(pad);
         }
     });
 }
 
 impl State {
-    /// Reads one XInput slot and returns the key events for what changed. Only the first connected slot's presses are
-    /// shown.
-    fn read_one(&mut self, pad: usize) -> Vec<KeyEvent> {
+    /// Reads one XInput slot and sends what changed. Only the first connected slot's presses and values are shown.
+    fn read_one(&mut self, pad: usize) {
         let mut reading = PadReading::default();
         let result = unsafe { (self.get_state)(pad as u32, &mut reading) };
         if result != READ_OK {
-            return self.pad_gone(pad);
+            self.pad_gone(pad);
+            return;
         }
         let before = match self.pads[pad] {
             Some(pressed) => pressed,
@@ -263,7 +267,7 @@ impl State {
         };
         let now = xinput_bits::pressed(reading.buttons, reading.left_trigger, reading.right_trigger, before);
         self.pads[pad] = Some(now);
-        let shown = self.pads.iter().position(Option::is_some) == Some(pad);
+        let shown = self.shown() == Some(pad);
         let mut events = Vec::new();
         for (button, down) in xinput_bits::changes(before, now) {
             if !down {
@@ -272,14 +276,31 @@ impl State {
                 events.extend(self.held.press(pad, button));
             }
         }
-        events
+        self.output.send_keys(events);
+        if shown {
+            let readings = xinput_bits::readings(reading.sticks, reading.left_trigger, reading.right_trigger);
+            let changed: Vec<_> = readings
+                .into_iter()
+                .filter_map(|value| self.analog.apply(value))
+                .collect();
+            self.output.send_analog(changed);
+        }
     }
 
-    fn pad_gone(&mut self, pad: usize) -> Vec<KeyEvent> {
+    /// The slot whose controller is shown: the first connected one.
+    fn shown(&self) -> Option<usize> {
+        self.pads.iter().position(Option::is_some)
+    }
+
+    fn pad_gone(&mut self, pad: usize) {
+        let was_shown = self.shown() == Some(pad);
         if self.pads[pad].take().is_none() {
-            return Vec::new();
+            return;
         }
         crate::debug::log(format!("controller input: the controller in slot {pad} disconnected"));
-        self.held.disconnected(pad)
+        self.output.send_keys(self.held.disconnected(pad));
+        if was_shown {
+            self.output.send_analog(self.analog.center_all());
+        }
     }
 }

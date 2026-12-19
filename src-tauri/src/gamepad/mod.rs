@@ -1,20 +1,25 @@
 //! Game controllers (docs/design/future-inputs.md; the plan: docs/proposals/controllers.md). Read with our own code, no
 //! library (docs/decisions/0018-controllers-use-our-own-code.md).
 //!
+//! - `analog`: sticks and triggers as moving values (dead zone, rounding, at most ~60 a second). Plain logic.
 //! - `names`: our button list (`PadButton`) and the names the overlay gets (`PadA`, `PadLB`, …). Plain logic.
 //! - `held`: which buttons are held, so none stays lit when its controller goes away. Plain logic.
 //! - `xinput_bits`: XInput's button word and triggers -> pressed and released buttons. Plain logic.
 //! - `xinput`: the Windows method (Raw Input wakes it, then it reads XInput; nothing polls).
-//! - `evdev_bits`: what a Linux controller's events mean (buttons, the D-pad as a hat, triggers). Plain logic.
+//! - `evdev_bits`: what a Linux controller's events mean (buttons, the D-pad as a hat). Plain logic.
+//! - `evdev_axes`: a Linux controller's sticks and triggers, scaled by the driver's range. Plain logic.
 //! - `linux_devices`: the Linux method (the controllers in /dev/input, read-only; poll() wakes it).
 //!
 //! `start` picks the method for this system and sends the names into the keyboard's event stream, so the dispatcher, the
-//! held keys and Pause work the same. Off by default (`inputs.gamepad.enabled`): the Bus starts and stops it
+//! held keys and Pause work the same. Stick and trigger values go into a stream of their own (`Output::analog`), which
+//! `keyboard::Bus` throttles (`analog::dispatch`) and the server sends as `a` messages. Off by default (`inputs.gamepad.enabled`): the Bus starts and stops it
 //! (`keyboard::Bus::set_gamepad`) and the command `set_gamepad_input` (commands/settings.rs) turns it on and off. macOS
 //! has no method yet and says so.
 
 use crate::keyboard::KeyEvent;
 use std::sync::mpsc::Sender;
+
+pub use analog::AnalogEvent;
 
 /// Whether a key name is a controller button (`PadA`, `PadLB`, … in docs/design/future-inputs.md §2). They arrive on the
 /// keyboard's channel but prove nothing about keyboard capture, so `Bus::has_seen_keys` ignores them: otherwise a
@@ -27,6 +32,9 @@ pub fn is_controller_name(code: &str) -> bool {
 const CONTROLLER_PREFIX: &str = "Pad";
 
 // Plain logic, built in every build so their tests always run; each is used by the method of one or two systems.
+pub mod analog;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod evdev_axes;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod evdev_bits;
 #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
@@ -53,18 +61,40 @@ impl Handle {
     pub fn stop(self) {}
 }
 
-/// Starts the controller capture for this system, sending button names into `tx`. A system without a method yet says
+/// Where a reader sends what it reads: button names into the keyboard's stream, stick and trigger values into theirs.
+#[derive(Clone)]
+pub struct Output {
+    pub keys: Sender<KeyEvent>,
+    pub analog: Sender<AnalogEvent>,
+}
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+impl Output {
+    fn send_keys(&self, events: Vec<KeyEvent>) {
+        for event in events {
+            let _ = self.keys.send(event);
+        }
+    }
+
+    fn send_analog(&self, events: impl IntoIterator<Item = AnalogEvent>) {
+        for event in events {
+            let _ = self.analog.send(event);
+        }
+    }
+}
+
+/// Starts the controller capture for this system, sending to `output`. A system without a method yet says
 /// so, so the settings window can show it and the setting stays off.
 #[cfg(windows)]
-pub fn start(tx: Sender<KeyEvent>) -> Result<Handle, String> {
-    xinput::start(tx)
+pub fn start(output: Output) -> Result<Handle, String> {
+    xinput::start(output)
 }
 #[cfg(target_os = "linux")]
-pub fn start(tx: Sender<KeyEvent>) -> Result<Handle, String> {
-    linux_devices::start(tx)
+pub fn start(output: Output) -> Result<Handle, String> {
+    linux_devices::start(output)
 }
 #[cfg(not(any(windows, target_os = "linux")))]
-pub fn start(_tx: Sender<KeyEvent>) -> Result<Handle, String> {
+pub fn start(_output: Output) -> Result<Handle, String> {
     Err("Controllers aren't available on this system yet.".into())
 }
 
@@ -75,8 +105,11 @@ mod name_tests {
     #[cfg(not(any(windows, target_os = "linux")))]
     #[test]
     fn a_system_without_a_method_says_so() {
-        let (tx, _rx) = std::sync::mpsc::channel();
-        assert!(super::start(tx).is_err());
+        let output = super::Output {
+            keys: std::sync::mpsc::channel().0,
+            analog: std::sync::mpsc::channel().0,
+        };
+        assert!(super::start(output).is_err());
     }
 
     #[test]

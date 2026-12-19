@@ -43,6 +43,7 @@ pub(crate) mod x11;
 #[cfg(target_os = "linux")]
 pub mod x11_labels;
 
+use crate::gamepad::AnalogEvent;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -291,6 +292,11 @@ pub struct Bus {
     mouse: Mutex<Option<crate::mouse::Handle>>,
     /// The controller capture while it is on (gamepad/mod.rs): likewise independent, into the same stream.
     gamepad: Mutex<Option<crate::gamepad::Handle>>,
+    /// Stick and trigger values to the overlays (the `a` message), throttled by `gamepad::analog::dispatch`.
+    pub analog_tx: broadcast::Sender<AnalogEvent>,
+    /// The last value of each stick and trigger, for an overlay that connects or falls behind.
+    pub analog_last: Mutex<Vec<AnalogEvent>>,
+    analog_in: Sender<AnalogEvent>,
 }
 
 impl Bus {
@@ -315,6 +321,16 @@ impl Bus {
         let _ = self.tx.send(event); // Err = no listeners; fine.
     }
 
+    /// Pass one stick or trigger value on to the overlays, or drop it while paused (under the `held` lock, like `forward`).
+    fn forward_analog(&self, event: AnalogEvent) {
+        let _held = self.held.lock().unwrap();
+        if self.paused.load(Ordering::Relaxed) {
+            return;
+        }
+        crate::gamepad::analog::remember(&mut self.analog_last.lock().unwrap(), event);
+        let _ = self.analog_tx.send(event); // Err = no listeners; fine.
+    }
+
     /// Was keyboard access already on when the app started? See `allowed_at_start`.
     pub fn was_allowed_at_start(&self) -> bool {
         self.allowed_at_start
@@ -331,6 +347,7 @@ impl Bus {
         self.paused.store(paused, Ordering::Relaxed);
         if paused {
             held.clear();
+            self.analog_last.lock().unwrap().clear();
         }
     }
 
@@ -383,13 +400,20 @@ impl Bus {
         Ok(())
     }
 
+    fn gamepad_output(&self) -> crate::gamepad::Output {
+        crate::gamepad::Output {
+            keys: self.ev_tx.clone(),
+            analog: self.analog_in.clone(),
+        }
+    }
+
     /// Turn the controller capture on or off (gamepad/mod.rs), the same way as `set_mouse`. Off lets go of any
     /// controller button still shown as held.
     pub fn set_gamepad(&self, on: bool) -> Result<(), String> {
         let mut gamepad = self.gamepad.lock().unwrap();
         if on {
             if gamepad.is_none() {
-                *gamepad = Some(crate::gamepad::start(self.ev_tx.clone())?);
+                *gamepad = Some(crate::gamepad::start(self.gamepad_output())?);
             }
             return Ok(());
         }
@@ -467,6 +491,7 @@ impl Bus {
 pub fn start(method: Method) -> Arc<Bus> {
     let (btx, _) = broadcast::channel(256);
     let (ev_tx, rx) = channel::<KeyEvent>();
+    let (analog_in, analog_rx) = channel::<AnalogEvent>();
     let (source, error) = match Source::start(method, ev_tx.clone()) {
         Ok(s) => (Some(s), None),
         Err(e) => (None, Some(format!("{} couldn't start: {e}", method.label()))),
@@ -482,6 +507,9 @@ pub fn start(method: Method) -> Arc<Bus> {
         watchers: AtomicUsize::new(0),
         mouse: Mutex::new(None),
         gamepad: Mutex::new(None),
+        analog_tx: broadcast::channel(256).0,
+        analog_last: Mutex::new(Vec::new()),
+        analog_in,
     });
 
     let dispatch_bus = bus.clone();
@@ -492,6 +520,11 @@ pub fn start(method: Method) -> Arc<Bus> {
                 dispatch_bus.forward(event);
             }
         })
+        .unwrap();
+    let analog_bus = bus.clone();
+    std::thread::Builder::new()
+        .name("analog-dispatch".into())
+        .spawn(move || crate::gamepad::analog::dispatch(analog_rx, |event| analog_bus.forward_analog(event)))
         .unwrap();
     bus
 }
@@ -522,6 +555,9 @@ mod tests {
             watchers: AtomicUsize::new(0),
             mouse: Mutex::new(None),
             gamepad: Mutex::new(None),
+            analog_tx: broadcast::channel(256).0,
+            analog_last: Mutex::new(Vec::new()),
+            analog_in: channel().0,
         };
         (bus, stream)
     }
@@ -650,6 +686,29 @@ mod tests {
             .collect();
         released.sort_unstable();
         assert_eq!(released, ["MouseBack", "MouseLeft"]);
+    }
+
+    #[test]
+    fn stick_values_reach_the_overlays_and_pausing_drops_and_forgets_them() {
+        use crate::gamepad::analog::{AnalogState, Control, Reading};
+        let bus = test_bus();
+        let mut overlay = bus.analog_tx.subscribe();
+        let mut state = AnalogState::default();
+        let pushed = state.apply(Reading::Stick(Control::LeftStick, 1.0, 0.0)).unwrap();
+        bus.forward_analog(pushed);
+        assert_eq!(overlay.try_recv().unwrap(), pushed);
+        assert_eq!(
+            bus.analog_last.lock().unwrap().len(),
+            1,
+            "kept for an overlay that connects later"
+        );
+        bus.set_paused(true);
+        assert!(
+            bus.analog_last.lock().unwrap().is_empty(),
+            "pausing forgets where the sticks were"
+        );
+        bus.forward_analog(pushed);
+        assert!(overlay.try_recv().is_err(), "nothing passes while paused");
     }
 
     #[test]
