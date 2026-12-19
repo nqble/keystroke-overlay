@@ -1,8 +1,8 @@
 # Proposal: controller input
 
 Status: **Approved, being built** (2026-12-19): our own code on each system, no library
-([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). Windows comes first; Linux next; macOS is
-decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
+([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Windows buttons are built** (steps 1 to 4);
+Linux next; macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
 
 This plan says how game controllers reach the overlay: buttons as keys first, then sticks and triggers as moving values.
 It follows [design/future-inputs.md](../design/future-inputs.md) for the names, the protocol, the settings and the
@@ -81,8 +81,8 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 
 - Kept: the names of held buttons. Never a controller's name, serial, battery or a history.
 - On Windows the Raw Input record is never read; it only wakes the reader. On Linux controllers are opened read-only.
-- `npm run check:privacy`: the file-write rule covers `gamepad/` (built). PRIVACY.md gets a controller paragraph when the
-  switch ships (a second look, CLAUDE.md §8).
+- `npm run check:privacy`: the file-write rule covers `gamepad/`, and `CONTROLLER_SEND` refuses XInput's rumble call and
+  Linux's force-feedback upload anywhere (built). PRIVACY.md has the controller paragraph.
 
 ## Tests
 
@@ -101,8 +101,10 @@ Each step is one small commit with `npm test` and the checks between steps.
 1. ~~Trial on Windows, measured~~ (done 2026-12-19).
 2. ~~The setting `inputs.gamepad.enabled`; `Bus::set_gamepad`; the command; start at launch~~ (built). The Windows
    reader is in every Windows build; other systems answer "not available yet".
-3. The settings window card, hooks in `tests/README.md`, visual baselines.
-4. PRIVACY.md, USER-GUIDE.md, README.md, future-inputs.md status; this plan's status.
+3. ~~The settings window card, hooks in `tests/README.md`; the built-in Controller layout; the e2e `inputs` checks~~
+   (built). Still to do: the General tab's visual baseline (`npm run test:visual`, Windows).
+4. ~~PRIVACY.md, USER-GUIDE.md, README.md, future-inputs.md status~~ (done); the privacy check refuses anything sent to a
+   controller (`CONTROLLER_SEND`).
 5. Linux reader with the CI virtual-controller tests.
 6. Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks).
 7. macOS: the maintainer decides IOHIDManager or GameController.
