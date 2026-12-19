@@ -85,37 +85,26 @@ the steps.
 
 ## Trying the controller trial
 
-A trial of game controller input through the gilrs library, to measure it before it is approved as a dependency
-([the plan](proposals/controllers-gilrs.md), work order step 1). Controller buttons light the keys named
-`PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger counts as pressed past half way.
-Sticks and triggers as moving values are not in the trial.
+Controller buttons on Windows, read with our own code ([the plan](proposals/controllers.md)): Raw Input wakes the app
+only when a controller sends something or is plugged in or out, then it reads the four XInput slots once, so nothing
+polls. Buttons light the keys named `PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger
+counts as pressed past half way. It uses XInputGetStateEx when Windows has it, to see the Home button; the event log
+says which reader it uses. Xbox-style controllers only.
 
-**It is not in the app people download.** The code (`src-tauri/src/gamepad/mod.rs`) is built only with the cargo feature
-`gamepad`, which is off by default, and even then it starts only when the environment variable `KEYOVERLAY_GAMEPAD` is
-set at launch. There is no switch in the settings window, so PRIVACY.md doesn't mention it yet. While it runs:
-buttons are handled like keys (memory only, sent only to the local overlay); the event log says when a controller
-connects or disconnects, never which one; force feedback (rumble) is off. **On Linux gilrs opens the controller for
-writing too** and gives a controller that can rumble one rumble effect, which is never played: the keyboard is opened
-read-only, the controller is not.
+**It is not in the app people download.** The code (`src-tauri/src/gamepad/xinput.rs`) is built only with the cargo
+feature `gamepad-xinput`, and even then it starts only when `KEYOVERLAY_GAMEPAD` is set at launch. There is no switch in
+the settings window yet. While it runs, buttons are handled like keys (memory only, sent only to the local overlay), and
+the event log says when a slot connects or disconnects, never a button or a controller's name.
 
-### Start it
-
-`KEYOVERLAY_GAMEPAD=1` turns controllers on. `KEYOVERLAY_GAMEPAD=cycle` first turns them on and off 20 times (the event
-log says "turned on and off 20 times" when done), then on, to count the threads gilrs leaves behind. Anything else, or
-no variable, leaves controllers off.
-
-| System | Commands (from the project folder) |
+| Shell | Commands (from the project folder) |
 |---|---|
-| Windows (PowerShell) | `$env:KEYOVERLAY_GAMEPAD = "1"` then `npm run dev:debug -- --features gamepad` |
-| Windows (Command Prompt) | `set KEYOVERLAY_GAMEPAD=1` then `npm run dev:debug -- --features gamepad` |
-| macOS | `KEYOVERLAY_GAMEPAD=1 npm run dev:debug -- --features gamepad` |
-| Linux | once: `sudo apt-get install libudev-dev pkg-config` (gilrs links the system's libudev); then `KEYOVERLAY_GAMEPAD=1 npm run dev:debug -- --features gamepad` |
+| PowerShell | `$env:KEYOVERLAY_GAMEPAD = "xinput"` then `npm run dev:debug -- --features gamepad-xinput` |
+| Command Prompt | `set KEYOVERLAY_GAMEPAD=xinput` then `npm run dev:debug -- --features gamepad-xinput` |
 
-`npm run dev -- --features gamepad` works too (the normal data folder and port). On Windows only Xbox-style controllers
-are seen (gilrs's XInput backend, at most 4).
+`xinput-cycle` turns it on and off 20 times first, to show nothing is left behind.
 
-**See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, save this
-as `controller.json` and add it with Layout tab → Import (positions are a first draft; the plan has the full layout):
+**See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, save this as
+`controller.json` and add it with Layout tab → Import:
 
 ```json
 {
@@ -143,49 +132,12 @@ as `controller.json` and add it with Layout tab → Import (positions are a firs
 }
 ```
 
-### What to measure
-
-Each one compared with a run without `KEYOVERLAY_GAMEPAD` (the same build), with the settings window closed.
-
-1. **Idle CPU and wakes**, with no controller, then with one connected but not touched. Windows: Task Manager → Details,
-   add the Threads column, watch `keyoverlay.exe`; Process Explorer → the process → Threads shows each thread's
-   context switches per second (the `gilrs` XInput thread is expected to wake about 100 times a second: the reason the
-   plan calls it a problem). macOS: Activity Monitor (% CPU, Threads), or `top -pid $(pgrep -n keyoverlay) -stats pid,cpu,th`.
-   Linux: `top -H -p $(pgrep -n keyoverlay)`. Our own `gamepad` thread wakes once a second on every system (its stop
-   check); with a PlayStation controller on a Mac, check whether its motion sensors keep the app awake.
-2. **Threads over 20 on/off cycles:** start with `KEYOVERLAY_GAMEPAD=cycle`, then with `=1`, and compare the thread
-   counts once the event log has the "on" line. On Linux a test does the same: `cargo test --manifest-path
-   src-tauri/Cargo.toml --features gamepad -- --ignored --nocapture --exact gamepad::tests::count_threads_over_on_off_cycles`
-   (and `gamepad::tests::count_wakes_while_idle` for the wakes).
-3. **Windows, a game in front:** start a game in full screen with an Xbox controller and press buttons; the overlay in
-   OBS should still light them (XInput is read in the background; Windows.Gaming.Input would not be).
-4. **Linux, uaccess:** as a user who is **not** in the `input` group, on a desktop session: `ls -l
-   /dev/input/by-id/*-event-joystick` and `getfacl` on the `eventN` file it points to should show your user with
-   `rw-` (systemd's uaccess rule); the controller should then work without the group. gilrs needs `rw`, not only `r`.
-   With a virtual controller instead of a real one (needs `sudo modprobe uinput` and udev):
-   `sudo cargo test --manifest-path src-tauri/Cargo.toml --features gamepad -- --ignored --exact gamepad::tests::captures_a_virtual_controller`.
-5. **macOS, Input Monitoring:** with the terminal app that runs `npm run dev:debug` turned off under System Settings →
-   Privacy & Security → Input Monitoring (the permission belongs to the terminal in a dev run), restart the dev copy and
-   press buttons: do they still arrive? The plan expects they do (gilrs asks only for game controllers, not keyboards).
-
-Write the numbers into [the plan](proposals/controllers-gilrs.md) for the maintainer's decision.
-
-### The second trial on Windows: no library
-
-The same measurements for `src-tauri/src/gamepad/xinput.rs`, which reads XInput without gilrs: Raw Input wakes it only
-when a controller sends something or is plugged in or out, then it reads the four XInput slots once. It uses
-XInputGetStateEx when Windows has it, to see the Home button; the event log says which reader it uses. Windows only,
-Xbox-style controllers only.
-
-| Shell | Commands (from the project folder) |
-|---|---|
-| PowerShell | `$env:KEYOVERLAY_GAMEPAD = "xinput"` then `npm run dev:debug -- --features gamepad-xinput` |
-| Command Prompt | `set KEYOVERLAY_GAMEPAD=xinput` then `npm run dev:debug -- --features gamepad-xinput` |
-
-`xinput-cycle` turns it on and off 20 times first, like `cycle`. What to look for: with a controller connected and
-untouched, no thread waking more than about once a second; the thread count after `xinput-cycle` the same as after
-`xinput`; every button, Home included, lighting the trial layout; and the buttons still arriving with a full-screen game
-in front. If no button arrives at all, the controller has no Raw Input (HID) side on that PC: say which controller.
+**What to measure,** each against the same build run without the variable, settings window closed: with a controller
+connected and untouched, no thread waking more than about once a second (Process Explorer, or the
+`\Thread(keyoverlay*)\Context Switches/sec` counter); the thread count after `xinput-cycle` the same as after `xinput`;
+every button, Home included, lighting the layout; the buttons still arriving with a full-screen game in front. If no
+button arrives at all, the controller has no Raw Input (HID) side on that PC: say which controller. Results go in
+[the plan](proposals/controllers.md).
 
 ## Other things that speed up development
 
