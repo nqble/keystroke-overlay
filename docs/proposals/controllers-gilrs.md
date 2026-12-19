@@ -129,10 +129,24 @@ So with a controller connected the XInput thread wakes about 100 times a second 
 the on/off leak seen without a controller holds: about one busy thread per cycle. Not measured yet: macOS, other
 controllers (PlayStation, Switch).
 
-**Next, the Windows option without a library** (the "Compared with our own code" table under "Dependency review"): a
-second trial, `gamepad/xinput.rs` (cargo feature `gamepad-xinput`, no new crate), where Raw Input wakes the reader and
-XInput is read only then, and XInputGetStateEx is tried for the Home button. To measure the same way
-(docs/DEBUGGING.md).
+**Measured: the Windows option without a library** (2026-12-19, the same PC and GameSir controller, a debug build
+with `--features gamepad-xinput`, `KEYOVERLAY_GAMEPAD=xinput`): `gamepad/xinput.rs` reads XInput only when Raw Input
+says a controller sent something or was plugged in or out, with no new crate.
+
+- **Buttons:** all 17 arrive with the right names, **`PadHome` included** (so XInputGetStateEx was found and reports
+  it), and they still arrive with a full-screen game in front. This controller has a Raw Input (HID) side, which the
+  wake-up needs; other controllers are not tried yet.
+- **Idle, controller connected and untouched:**
+
+| | Threads | CPU per 30 s | Busiest thread's context switches a second | Whole app's context switches a second |
+|---|---|---|---|---|
+| gilrs, `KEYOVERLAY_GAMEPAD=1` | 22 | 31 to 156 ms | about 99 | about 103 |
+| Without a library, `KEYOVERLAY_GAMEPAD=xinput` | 16 to 23 | 0 ms | about 0.7 | about 0.8 |
+
+- **20 on/off cycles** (`xinput-cycle`): 21 threads, 0 ms CPU per 30 s, within the range of a plain start: nothing left
+  behind (gilrs left about 20 busy threads).
+
+So on Windows our own code keeps the idle promise, stops cleanly and sees Home; gilrs does none of these.
 
 **Found on the way, not from gilrs:** on Linux X11 the app wakes about 20 times a second while idle, with or without this
 feature. The `global-hotkey` crate behind `tauri-plugin-global-shortcut` runs a thread that sleeps 50 ms in a loop
