@@ -72,8 +72,8 @@ On **Windows** and **Linux**, Keystroke Overlay can show one game controller's *
 Controller** and turn on **Show my controller**, then pick the **Controller** layout (under **Built-in** in the New
 layout popup); keys named `PadA`, `PadLB` and so on in your own layouts light up too. Buttons are named by their place
 on an Xbox controller: the bottom face button is A, whatever is printed on it. It works while a game is in front. A
-trigger counts as pressed from half way. Sticks and triggers as moving values are not shown yet. It is off by default
-and reads nothing while off. On macOS the switch says it isn't available yet.
+trigger counts as pressed from half way. On the drawn controller the sticks move with yours and the triggers fill as
+you press them (a stick resting near the middle stays centered). It is off by default and reads nothing while off. On macOS the switch says it isn't available yet.
 
 - **Windows:** Xbox controllers and others that act like one.
 - **Linux:** any controller with a gamepad driver (Xbox, PlayStation and others), also one switched on after the app.

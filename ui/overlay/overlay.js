@@ -8,6 +8,7 @@ import { sceneView, watchObs } from '/overlay/obs-source.js';
 import { structureKey } from '/overlay/structure.js';
 import { hiddenInputsOf, inputKind } from '/overlay/input-kinds.js';
 import { drawDevice } from '/overlay/devices.js';
+import { analogMarks, createAnalogParts } from '/overlay/analog.js';
 import { createLitElements } from '/overlay/lit-elements.js';
 import { createTaps } from '/overlay/taps.js';
 import { isSettingsWindow } from '/overlay/preview-origin.js';
@@ -64,6 +65,7 @@ let currentScene = null,
   drawnLayoutId = '',
   sceneHidden = false;
 const keyEls = createLitElements(); // code -> the elements that light for it (lit-elements.js)
+const analogParts = createAnalogParts(); // sticks and triggers of a drawn controller (analog.js)
 const held = new Set(); // codes currently down (kept across rebuilds)
 // A key that goes down and up in the same moment (a wheel notch, PrintScreen) still shows for MIN_TAP_MS (taps.js).
 const taps = createTaps((code, down) => keyEls.light(code, down));
@@ -234,12 +236,14 @@ function lightableParts(parts) {
   for (const [code, part] of parts) {
     keyEls.add(code, part);
     if (held.has(code)) part.classList.add('down');
+    for (const [kind, name] of analogMarks(part)) analogParts.add(kind, name, part);
   }
 }
 
 function build(nextSettings, layout) {
   stage.textContent = '';
   keyEls.clear();
+  analogParts.clear();
   if (!layout) return;
   const prof = profileOf(nextSettings, layout);
   const off = new Set(prof.disabledKeys);
@@ -347,16 +351,23 @@ function setKey(code, down) {
     taps.release(code); // a tap shows for MIN_TAP_MS; any other key is released at once
   }
 }
-function snapshot(list) {
+/** Everything held right now (the `snap` message): the keys, and the sticks and triggers not at rest. */
+function snapshot(list, analog = []) {
   const want = new Set(list);
   for (const code of [...held]) if (!want.has(code)) setKey(code, false);
   for (const code of want) setKey(code, true);
+  analogParts.centerAll();
+  for (const message of analog) setAnalog(message);
+}
+function setAnalog(message) {
+  if (!paused) analogParts.set(message);
 }
 function releaseAll() {
   // everything goes dark at once (pause, a lost connection): no tap is kept waiting
   held.clear();
   taps.clear();
   keyEls.darkenAll();
+  analogParts.centerAll();
 }
 
 // ------------------------------------------------------------ data + socket
@@ -387,7 +398,8 @@ function connect() {
     const message = JSON.parse(socketEvent.data);
     if (message.t === 'd') setKey(message.k, true);
     else if (message.t === 'u') setKey(message.k, false);
-    else if (message.t === 'snap') snapshot(message.down);
+    else if (message.t === 'snap') snapshot(message.down, message.analog);
+    else if (message.t === 'a') setAnalog(message);
     // settings arrive inline: no HTTP round trips
     else if (message.t === 'cfg') {
       if (message.s) {

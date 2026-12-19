@@ -2,7 +2,7 @@
 
 Status: **Approved, being built** (2026-12-19): our own code on each system, no library
 ([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Buttons are built on Windows and Linux** (steps 1
-to 5); sticks and triggers as moving values next; macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
+to 5), and sticks and triggers as moving values (step 6); macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
 
 This plan says how game controllers reach the overlay: buttons as keys first, then sticks and triggers as moving values.
 It follows [design/future-inputs.md](../design/future-inputs.md) for the names, the protocol, the settings and the
@@ -59,10 +59,13 @@ docs/DEBUGGING.md, "Trying controller input".
 - **Buttons** go into the keyboard's channel as key events, so the held keys, Pause and `snap` work unchanged. Only the
   first connected controller is shown.
 - **Triggers** count as pressed from half way and as released below 0.4, so a trigger resting near half way doesn't flicker.
-- **Sticks and triggers as moving values** (future-inputs.md §3, the `a` message: `{"t":"a","k":"PadStickL","x":0.42,"y":-1}`)
-  come later, as their own step: rounded to 2 decimals, at most 60 messages a second per control, the last value always
-  sent, a resync after `snap`. On Windows a stick moving makes Raw Input reports, so the reader is woken by it too; on
-  Linux the stick axes are added to the event mask then.
+- **Sticks and triggers as moving values** (future-inputs.md §3, the `a` message: `{"t":"a","k":"PadStickL","x":0.42,"y":-1}`,
+  built): each reader scales its values (`xinput_bits.rs`, `evdev_axes.rs`), `analog.rs` rounds them to 2 decimals,
+  centers a stick within 0.2 of the middle and sends only changes; `keyboard::Bus` runs `analog::dispatch` (at most one
+  value every 16 ms per control, the last always sent, a timer only while a value waits) into its own broadcast, and
+  `server.rs` sends `a` messages and the values not at rest in `snap`. On Windows a moving stick wakes the reader
+  through Raw Input; on Linux the stick axes are in the event mask. The overlay's `analog.js` moves the drawn sticks and
+  fills the triggers (transforms only).
 
 ## Settings
 
@@ -88,11 +91,13 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 
 ## Tests
 
-- Unit (every system): names, held buttons, XInput bits, Linux codes and trigger thresholds; the setting's default and
-  sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names (built).
+- Unit (every system): names, held buttons, XInput bits, Linux codes, trigger thresholds, stick and trigger scaling,
+  the dead zone, rounding and the throttle; pausing drops and forgets values; the overlay's `analog.js`; the setting's
+  default and sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names (built).
 - Linux CI (built): a virtual Xbox 360 controller made with uinput in a `#[cfg(test)]` module, like the virtual mouse:
-  buttons, D-pad and a trigger arrive, unplugging lets go, one plugged in after the start is picked up, moving both
-  sticks never wakes the reader, and without the input group the error says so.
+  buttons, D-pad and a trigger arrive, stick and trigger values arrive and unplugging centers them, unplugging lets go,
+  one plugged in after the start is picked up, an axis that is not a control never wakes the reader, and without the
+  input group the error says so.
 - Windows: the e2e `inputs` suite checks the switch and that turning it off ends the thread. Pressing a button from a test
   needs a virtual controller driver (ViGEmBus) on the runner: open question 2. Until then a manual check with a real
   controller (buttons, a game in front, on/off ten times, idle CPU).
@@ -110,7 +115,8 @@ Each step is one small commit with `npm test` and the checks between steps.
    controller (`CONTROLLER_SEND`).
 5. ~~Linux reader with the CI virtual-controller tests~~ (built). Still to do: a check with a real controller on a
    Linux PC.
-6. Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks).
+6. ~~Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks)~~
+   (built). Still to do: a check with a real controller (Windows and Linux), and that a game in front still moves them.
 7. macOS: the maintainer decides IOHIDManager or GameController.
 
 ## Open questions

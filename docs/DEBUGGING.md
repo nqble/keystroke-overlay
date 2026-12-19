@@ -92,8 +92,11 @@ Controller buttons, read with our own code ([the plan](proposals/controllers.md)
   the four XInput slots once, so nothing polls. It uses XInputGetStateEx when Windows has it, to see the Home button;
   the event log says which reader it uses. Xbox-style controllers only.
 - **Linux:** the controllers in `/dev/input` (`gamepad/linux_devices.rs`), read-only, one `poll()` thread that also
-  watches the folder for a controller switched on later. The sticks are masked out (`EVIOCSMASK`), so moving them
-  wakes nothing; `evtest` shows what a controller sends if a button lights the wrong key.
+  watches the folder for a controller switched on later. The event mask (`EVIOCSMASK`) keeps out everything but the
+  buttons, D-pad, sticks and triggers; `evtest` shows what a controller sends if a button lights the wrong key.
+- **Sticks and triggers:** a reader sends values only when the rounded value changes, and a stick near the middle
+  counts as centered (`gamepad/analog.rs`); the Bus sends each control at most about 60 times a second. A stick that
+  drifts on its own shows as `a` messages in the browser's network panel on the overlay page.
 - **macOS** answers "not available on this system yet".
 
 Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs. Until the settings window

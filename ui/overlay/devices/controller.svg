@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140">
   <!-- The neutral gamepad (docs/proposals/drawn-devices.md): the standard layout every common gamepad shares, buttons
        named by place as on an Xbox pad (docs/design/future-inputs.md §2). Clicking a stick lights the stick itself
-       (PadLS, PadRS); data-stick and data-trigger mark the parts that will move with the stick and fill with the
-       trigger once the controller is read. Colors come from the theme (ui/overlay/overlay.css). -->
+       (PadLS, PadRS); data-stick and data-trigger mark the parts that move with the stick and fill with the
+       trigger (ui/overlay/analog.js). Colors come from the theme (ui/overlay/overlay.css). -->
   <rect data-code="PadLT" data-trigger="PadLT" x="30" y="2" width="30" height="12" rx="5" />
   <rect data-code="PadRT" data-trigger="PadRT" x="140" y="2" width="30" height="12" rx="5" />
   <rect data-code="PadLB" x="24" y="17" width="42" height="9" rx="4.5" />

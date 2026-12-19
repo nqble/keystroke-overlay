@@ -133,3 +133,18 @@ body.preview .key {
   transition-duration: var(--ms-down, 70ms);
   transition-timing-function: var(--ease-down, ease-out);
 }
+/* A stick moves with the controller's stick, a trigger fills from the bottom as it is pressed (analog.js sets the
+   variables). Only transforms; the short transition smooths the at-most-60-a-second updates. The travel is in the
+   drawing's own units (controller.svg's sticks have a radius of 14). */
+.part[data-stick] {
+  --stick-travel: 6px;
+  transform: translate(calc(var(--stick-x, 0) * var(--stick-travel)), calc(var(--stick-y, 0) * var(--stick-travel)));
+  transition: transform 40ms linear;
+}
+.part-fill {
+  fill: var(--fill-on);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(var(--trigger, 0));
+  transition: transform 40ms linear;
+}
