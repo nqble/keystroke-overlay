@@ -69,6 +69,12 @@
 /* The last card in a column ends the column without its bottom margin, so the gap below the whole grid comes from
    the page's own gap, not from here. A card alone in its grid (Animation's Fine-tune) takes more room, so its
    longer rows (the easing choices) don't wrap. */
+/* Cards that belong together (General's Mouse and Controller) in one block, so the column flow never parts them */
+.card-pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+}
 .section-grid > :only-child {
   column-span: all;
   max-width: 640px;
@@ -81,7 +87,8 @@
   .section-grid {
     margin-bottom: calc(-1 * var(--space-14));
   }
-  .section-grid > .section-card {
+  .section-grid > .section-card,
+  .section-grid > .card-pair {
     display: inline-flex;
     width: 100%;
     vertical-align: top;

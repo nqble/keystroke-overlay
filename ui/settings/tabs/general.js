@@ -47,8 +47,10 @@ function General() {
       <${Connection} />
       <${ObsScenes} />
       <${KeyboardInput} />
-      <${MouseInput} />
-      <${GamepadInput} />
+      <div class="card-pair">
+        <${MouseInput} />
+        <${GamepadInput} />
+      </div>
       <${Startup} />
       <${PauseShortcut} />
       <${OpenSettingsShortcut} />
