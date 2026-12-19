@@ -87,7 +87,11 @@
   .section-grid {
     margin-bottom: calc(-1 * var(--space-14));
   }
-  .section-grid > .section-card,
+  .section-grid > .section-card {
+    display: inline-flex;
+    width: 100%;
+    vertical-align: top;
+  }
   .section-grid > .card-pair {
     display: inline-flex;
     width: 100%;
