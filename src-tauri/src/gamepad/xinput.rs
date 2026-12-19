@@ -16,12 +16,13 @@
 //! disconnects and which reader is used, never a button or a controller's name.
 
 use super::held::HeldButtons;
-use super::xinput_bits::{self, Pressed, MAX_PADS};
+use super::xinput_bits::{self, Pressed, EMPTY_SLOT_CHECK, MAX_PADS};
 use crate::keyboard::KeyEvent;
 use std::cell::RefCell;
 use std::mem::size_of;
 use std::sync::mpsc::{sync_channel, Sender};
 use std::thread::JoinHandle;
+use std::time::Instant;
 use windows::core::{s, w, PCSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
@@ -64,6 +65,8 @@ struct State {
     /// For each XInput slot: None if nothing is connected there, else the buttons down at its last reading.
     pads: [Option<Pressed>; MAX_PADS],
     get_state: GetState,
+    /// When the empty slots were last read (see EMPTY_SLOT_CHECK).
+    empty_checked: Instant,
 }
 
 thread_local! {
@@ -131,6 +134,7 @@ fn run_thread(tx: Sender<KeyEvent>, get_state: GetState, ready_tx: &std::sync::m
         held: HeldButtons::default(),
         pads: [None; MAX_PADS],
         get_state,
+        empty_checked: Instant::now(),
     };
     STATE.with(|slot| *slot.borrow_mut() = Some(state));
     let hwnd = match unsafe { create_window() } {
@@ -140,7 +144,7 @@ fn run_thread(tx: Sender<KeyEvent>, get_state: GetState, ready_tx: &std::sync::m
             return;
         }
     };
-    read_pads(); // a controller already plugged in, before any input arrives
+    read_pads(true); // a controller already plugged in, before any input arrives
     unsafe {
         let mut msg = MSG::default();
         let _ = PeekMessageW(&mut msg, None, WM_USER, WM_USER, PM_NOREMOVE); // make sure there is a message queue
@@ -215,18 +219,25 @@ fn clean_up(hwnd: HWND) {
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // A controller sent something, or one was plugged in or out: read XInput. The record itself is not read.
-    if msg == WM_INPUT || msg == WM_INPUT_DEVICE_CHANGE {
-        read_pads();
+    if msg == WM_INPUT {
+        read_pads(false);
+    } else if msg == WM_INPUT_DEVICE_CHANGE {
+        read_pads(true);
     }
     // Raw input requires the default handler to run for cleanup.
     DefWindowProcW(hwnd, msg, wparam, lparam)
 }
 
-fn read_pads() {
+/// Reads the connected XInput slots, and every slot when `plugged` (a plug-in or unplug) or EMPTY_SLOT_CHECK has passed.
+fn read_pads(plugged: bool) {
     STATE.with(|slot| {
         let mut slot = slot.borrow_mut();
         let Some(state) = slot.as_mut() else { return };
-        for pad in 0..MAX_PADS {
+        let check_empty = plugged || state.empty_checked.elapsed() >= EMPTY_SLOT_CHECK;
+        if check_empty {
+            state.empty_checked = Instant::now();
+        }
+        for pad in xinput_bits::slots_to_read(&state.pads, check_empty) {
             for key_event in state.read_one(pad) {
                 let _ = state.tx.send(key_event);
             }

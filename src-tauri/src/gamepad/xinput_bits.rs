@@ -10,6 +10,23 @@ use super::names::PadButton;
 /// XInput serves at most four controllers (XUSER_MAX_COUNT in XInput.h).
 pub const MAX_PADS: usize = 4;
 
+/// How often a wake from controller input may also look at the empty XInput slots. Asking XInput about an empty slot is
+/// slow, and a controller XInput can't read (a PlayStation pad sends about 250 reports a second for its motion sensors)
+/// wakes the reader all the time; plugging in or out always looks at every slot.
+pub const EMPTY_SLOT_CHECK: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The slots to read on a wake: the connected ones, plus the empty ones when `check_empty` (a plug-in or unplug, or
+/// EMPTY_SLOT_CHECK has passed, for an Xbox controller that XInput saw only after its plug-in notice).
+pub fn slots_to_read(pads: &[Option<Pressed>; MAX_PADS], check_empty: bool) -> Vec<usize> {
+    let mut slots = Vec::new();
+    for (slot, pad) in pads.iter().enumerate() {
+        if pad.is_some() || check_empty {
+            slots.push(slot);
+        }
+    }
+    slots
+}
+
 /// A trigger counts as pressed from half way of 255 and as released below 0.4 of it, so a trigger resting near half way
 /// doesn't flicker.
 const TRIGGER_PRESSED: u8 = 128;
@@ -108,6 +125,17 @@ mod tests {
         assert_eq!(
             changes(down, pressed(0, 101, 0, down)),
             vec![(PadButton::LeftTrigger, false)]
+        );
+    }
+
+    #[test]
+    fn a_wake_reads_only_the_connected_slots_unless_the_empty_ones_are_due() {
+        let pads = [None, Some(0), None, None];
+        assert_eq!(slots_to_read(&pads, false), vec![1]);
+        assert_eq!(slots_to_read(&pads, true), vec![0, 1, 2, 3]);
+        assert!(
+            slots_to_read(&[None; MAX_PADS], false).is_empty(),
+            "no controller: XInput is not asked"
         );
     }
 
