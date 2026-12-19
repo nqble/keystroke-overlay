@@ -53,6 +53,7 @@ check(
       'OBS scenes',
       'Keyboard input',
       'Mouse',
+      'Controller',
       'Startup',
       'Pause shortcut',
       'Open settings shortcut',
