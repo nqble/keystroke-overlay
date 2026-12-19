@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  GAMEPAD_LIB,
+  GAMEPAD_NO_RUMBLE,
+  GAMEPAD_RUMBLE,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -202,4 +205,47 @@ test('the movement codes are caught but not the wheel codes next to them', () =>
   for (const line of ['REL_WHEEL', 'REL_HWHEEL', 'REL_WHEEL_HI_RES', 'REL_XYZ', 'ABS_XTRA', 'BTN_LEFT']) {
     assert.doesNotMatch(line, MOUSE_MOVEMENT_CODES, line);
   }
+});
+
+test('the controller library is found however it is named', () => {
+  for (const line of [
+    'let built = gilrs::GilrsBuilder::new()',
+    'use gilrs::{Button, Event};',
+    'gilrs_core::Gilrs::new()',
+  ]) {
+    assert.match(line, GAMEPAD_LIB, line);
+  }
+  assert.doesNotMatch('let mut gilrs = open_gilrs()?;', GAMEPAD_LIB); // a variable, not the library
+});
+
+test('the controller library is caught however it is brought in', () => {
+  for (const line of ['use gilrs;', 'use gilrs as pads;', 'extern crate gilrs;', 'use ::gilrs_core::Gamepad;']) {
+    assert.match(line, GAMEPAD_LIB, line);
+  }
+});
+
+test('force feedback is caught unless it is a plain false', () => {
+  for (const line of ['.with_force_feedback(on)', '.with_force_feedback(!false)', '.with_force_feedback( true )']) {
+    assert.match(line, GAMEPAD_RUMBLE, line);
+  }
+});
+
+test('sending anything to a controller is caught', () => {
+  for (const line of [
+    '.with_force_feedback(true)',
+    '.with_force_feedback( true )',
+    'use gilrs::ff::{BaseEffect, EffectBuilder};',
+    'let effect = EffectBuilder::new().finish(&mut gilrs)?;',
+    'gamepad.set_ff_state(true);',
+    'let rumble: Effect = make();',
+  ]) {
+    assert.match(line, GAMEPAD_RUMBLE, line);
+  }
+});
+
+test('force feedback switched off is what gamepad/mod.rs must say, and is allowed', () => {
+  assert.match('        .with_force_feedback(false)', GAMEPAD_NO_RUMBLE);
+  assert.doesNotMatch('        .with_force_feedback(false)', GAMEPAD_RUMBLE);
+  assert.doesNotMatch('.with_force_feedback(true)', GAMEPAD_NO_RUMBLE);
+  assert.doesNotMatch('let diff::Changes = side_effect(x);', GAMEPAD_RUMBLE); // ff inside other words
 });

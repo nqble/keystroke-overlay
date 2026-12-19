@@ -1,8 +1,9 @@
 // Enforces the promises in PRIVACY.md. Fails (exit 1) if the code ever:
 //   * uses the network anywhere except src-tauri/src/commands/updates.rs
 //   * listens on anything but 127.0.0.1, or listens outside server.rs
-//   * writes files from the keyboard hook, the mouse capture or the overlay server
+//   * writes files from the keyboard hook, the mouse capture, the controller code or the overlay server
 //   * asks where the mouse pointer is or how it moves (the mouse input reads buttons and the wheel only)
+//   * uses the controller library (gilrs) outside gamepad/mod.rs, or sends anything to a controller (force feedback)
 //   * does more than listen on macOS: a key-event tap that is not listen-only, or injected key events
 //   * does more than read the keyboards on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
 //   * logs/prints anything (a log line is how keystrokes usually leak)
@@ -13,6 +14,9 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  GAMEPAD_LIB,
+  GAMEPAD_NO_RUMBLE,
+  GAMEPAD_RUMBLE,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -44,6 +48,7 @@ const scan = (file, text, re, test) =>
   });
 
 // ------------------------------------------------------------------ Rust
+const GAMEPAD_FILE = 'src-tauri/src/gamepad/mod.rs';
 // The patterns (NET, WRITE, LOG) are in tools/privacy-patterns.mjs, with tests. This is a tripwire, not a proof.
 for (const f of walk('src-tauri/src', ['.rs'])) {
   // test modules may use the disk
@@ -57,9 +62,15 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
     else if (/bind\(/.test(l) && !/127\.0\.0\.1/.test(l)) bad(file, n, 'server must bind 127.0.0.1 only');
   });
   scan(file, text, WRITE, (n) => {
-    if (/\/keyboard\/|\/mouse\/|\/server\.rs$/.test(file))
-      bad(file, n, 'keyboard/mouse/server code must never write files');
+    if (/\/keyboard\/|\/mouse\/|\/gamepad\/|\/server\.rs$/.test(file))
+      bad(file, n, 'keyboard/mouse/controller/server code must never write files');
   });
+  scan(file, text, GAMEPAD_LIB, (n) => {
+    if (file !== GAMEPAD_FILE) bad(file, n, 'the controller library used outside gamepad/mod.rs');
+  });
+  scan(file, text, GAMEPAD_RUMBLE, (n) => bad(file, n, 'nothing may be sent to a controller (force feedback)'));
+  if (file === GAMEPAD_FILE && GAMEPAD_LIB.test(text) && !GAMEPAD_NO_RUMBLE.test(text))
+    bad(file, 1, 'gamepad/mod.rs must build gilrs with .with_force_feedback(false)');
   scan(file, text, /global_shortcut|GlobalShortcutExt/, (n) => {
     const allowed = ['src-tauri/src/hotkeys.rs']; // it also loads the plugin, only once a shortcut is set
     if (!allowed.includes(file)) bad(file, n, 'global shortcuts outside hotkeys.rs');
@@ -180,5 +191,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/server code, no pointer position or movement, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
+  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, the controller library only in gamepad/mod.rs with force feedback off, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
 );
