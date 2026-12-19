@@ -3,7 +3,8 @@
 //!
 //! Linux drivers report a controller as event codes (linux/input-event-codes.h, explained in the kernel's
 //! Documentation/input/gamepad.rst): a key code for each button, the D-pad as a "hat" axis or as four key codes, and the
-//! triggers as an axis each (or as two key codes on controllers whose triggers only click).
+//! triggers as an axis each (or as two key codes on controllers whose triggers only click), and each stick as two
+//! axes. The axes (sticks and triggers) are read in `evdev_axes.rs`.
 //!
 //! **The X and Y buttons.** The kernel's codes 0x133 and 0x134 are named both `BTN_NORTH`/`BTN_WEST` and `BTN_X`/`BTN_Y`,
 //! and drivers disagree on which name they mean. The Xbox drivers (xpad, and the virtual controller Steam makes) send
@@ -34,6 +35,7 @@ const BTN_DPAD_RIGHT: u16 = 0x223;
 
 /// Axes: the left stick's X (every controller has one), the right stick, the triggers and the D-pad as a hat.
 pub const ABS_X: u16 = 0x00;
+pub const ABS_Y: u16 = 0x01;
 pub const ABS_Z: u16 = 0x02;
 pub const ABS_RX: u16 = 0x03;
 pub const ABS_RY: u16 = 0x04;
@@ -132,76 +134,6 @@ pub fn hat_changes(axis: u16, value: i32) -> Vec<(PadButton, bool)> {
     vec![(low, value < 0), (high, value > 0)]
 }
 
-/// A trigger counts as pressed from half way and as released below 0.4 of the way, so a trigger resting near half way
-/// doesn't flicker: the same as on Windows (TRIGGER_PRESSED and TRIGGER_RELEASED in xinput_bits.rs, 128 and 102 of 255).
-const TRIGGER_PRESSED_PERCENT: u64 = 50;
-const TRIGGER_RELEASED_PERCENT: u64 = 40;
-
-/// Which axes of a controller are its triggers, and their buttons. `ABS_Z`/`ABS_RZ` are the triggers only when the right
-/// stick is on `ABS_RX`/`ABS_RY` (the Xbox and Sony drivers): many simple controllers put the right stick on Z and RZ,
-/// and a stick resting in the middle would then read as a trigger held half way. `ABS_BRAKE`/`ABS_GAS` are triggers
-/// wherever they appear.
-pub fn trigger_axes(has_axis: impl Fn(u16) -> bool) -> Vec<(u16, PadButton)> {
-    let right_stick_on_rx = has_axis(ABS_RX) && has_axis(ABS_RY);
-    let candidates = [
-        (ABS_Z, PadButton::LeftTrigger, right_stick_on_rx),
-        (ABS_RZ, PadButton::RightTrigger, right_stick_on_rx),
-        (ABS_BRAKE, PadButton::LeftTrigger, true),
-        (ABS_GAS, PadButton::RightTrigger, true),
-    ];
-    let mut axes = Vec::new();
-    for (axis, button, allowed) in candidates {
-        if allowed && has_axis(axis) {
-            axes.push((axis, button));
-        }
-    }
-    axes
-}
-
-/// One analog trigger and whether it is pressed, from the axis's range as the driver gives it.
-#[derive(Debug)]
-pub struct Trigger {
-    pub axis: u16,
-    pub button: PadButton,
-    pressed_at: i32,
-    released_below: i32,
-    down: bool,
-}
-
-impl Trigger {
-    pub fn new(axis: u16, button: PadButton, minimum: i32, maximum: i32) -> Trigger {
-        Trigger {
-            axis,
-            button,
-            pressed_at: level(minimum, maximum, TRIGGER_PRESSED_PERCENT),
-            released_below: level(minimum, maximum, TRIGGER_RELEASED_PERCENT),
-            down: false,
-        }
-    }
-
-    /// A new value of the axis: Some(down) when the trigger was pressed or let go, None when nothing changed.
-    pub fn update(&mut self, value: i32) -> Option<bool> {
-        let threshold = if self.down {
-            self.released_below
-        } else {
-            self.pressed_at
-        };
-        let down = value >= threshold;
-        if down == self.down {
-            return None;
-        }
-        self.down = down;
-        Some(down)
-    }
-}
-
-/// `percent` of the way from minimum to maximum, rounded up (so 0..255 gives 128 and 102, as on Windows).
-fn level(minimum: i32, maximum: i32, percent: u64) -> i32 {
-    let range = (i64::from(maximum) - i64::from(minimum)).max(0) as u64; // a driver's empty range counts as 0
-    let offset = (range * percent).div_ceil(100) as i64;
-    (i64::from(minimum) + offset) as i32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,35 +201,6 @@ mod tests {
     }
 
     #[test]
-    fn z_and_rz_are_triggers_only_beside_a_right_stick_on_rx_and_ry() {
-        let xbox = [ABS_X, ABS_Z, ABS_RX, ABS_RY, ABS_RZ, ABS_HAT0X];
-        assert_eq!(
-            trigger_axes(|axis| xbox.contains(&axis)),
-            vec![(ABS_Z, PadButton::LeftTrigger), (ABS_RZ, PadButton::RightTrigger)]
-        );
-        let simple = [ABS_X, ABS_Z, ABS_RZ, ABS_HAT0X];
-        assert!(
-            trigger_axes(|axis| simple.contains(&axis)).is_empty(),
-            "Z and RZ are its right stick"
-        );
-        let pedals = [ABS_X, ABS_Z, ABS_RZ, ABS_GAS, ABS_BRAKE];
-        assert_eq!(
-            trigger_axes(|axis| pedals.contains(&axis)),
-            vec![(ABS_BRAKE, PadButton::LeftTrigger), (ABS_GAS, PadButton::RightTrigger)]
-        );
-    }
-
-    #[test]
-    fn a_trigger_presses_at_half_way_and_lets_go_below_four_tenths() {
-        let mut trigger = Trigger::new(ABS_Z, PadButton::LeftTrigger, 0, 255);
-        assert_eq!(trigger.update(127), None, "just under half way is not pressed");
-        assert_eq!(trigger.update(128), Some(true));
-        assert_eq!(trigger.update(110), None, "resting between the two stays pressed");
-        assert_eq!(trigger.update(102), None);
-        assert_eq!(trigger.update(101), Some(false));
-    }
-
-    #[test]
     fn a_capability_bitmap_from_sys_is_read_highest_word_first() {
         // An Xbox 360 controller's key bitmap: bits 0x130-0x13e set, in the fifth word from the right.
         let xbox_keys = "7cdb000000000000 0 0 0 0";
@@ -310,21 +213,5 @@ mod tests {
         assert!(bitmap_has(xbox_axes, ABS_HAT0Y));
         assert!(!bitmap_has(xbox_axes, ABS_GAS));
         assert!(!bitmap_has("", ABS_X), "an empty file");
-    }
-
-    #[test]
-    fn the_levels_follow_the_drivers_range() {
-        assert_eq!(level(0, 255, TRIGGER_PRESSED_PERCENT), 128, "as on Windows");
-        assert_eq!(level(0, 255, TRIGGER_RELEASED_PERCENT), 102, "as on Windows");
-        assert_eq!(
-            level(0, 1023, TRIGGER_PRESSED_PERCENT),
-            512,
-            "the Xbox One driver's range"
-        );
-        assert_eq!(
-            level(-32768, 32767, TRIGGER_PRESSED_PERCENT),
-            0,
-            "a range centered on 0"
-        );
     }
 }

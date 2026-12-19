@@ -9,7 +9,8 @@ name: Linux tests
 #   wayland  headless Weston and a uinput virtual keyboard: without the input group the app says so; with it, every
 #            press and release is captured and reaches the overlay's key stream. The same for a virtual mouse: buttons
 #            and wheel are captured, and moving it 1,000 times never wakes the capture. And for a virtual controller:
-#            buttons, D-pad and triggers are captured, one plugged in later is picked up, and the sticks never wake it.
+#            buttons, D-pad, sticks and triggers are captured, one plugged in later is picked up, and an axis that is not
+#            a control never wakes it.
 #
 # Both install the .deb and start the AppImage once. What this can't cover: a real GNOME or KDE tray, games, and OBS on
 # Linux. It uses no secrets; the test user and the open /dev/uinput exist only on the throwaway runner.
@@ -129,11 +130,12 @@ jobs:
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::captures_a_virtual_mouse
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::the_kernel_accepts_the_mask
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::movement_never_wakes_the_capture
-      - name: With the input group, controller buttons are captured, also from one plugged in later, and the sticks never wake the capture
+      - name: With the input group, controller buttons, sticks and triggers are captured, also from one plugged in later, and other axes never wake the capture
         run: |
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::captures_a_virtual_controller
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::sticks_and_triggers_arrive_as_values
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::a_controller_plugged_in_later_is_picked_up
-          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::the_sticks_never_wake_the_capture
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::other_axes_never_wake_the_capture
       - name: Start headless Weston and the installed app
         run: |
           RUNTIME=/tmp/runtime-$TEST_USER

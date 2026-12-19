@@ -1,4 +1,4 @@
-//! Linux: game controller buttons by reading the controllers in /dev/input (docs/proposals/controllers.md), on X11 and
+//! Linux: game controller buttons, sticks and triggers by reading the controllers in /dev/input (docs/proposals/controllers.md), on X11 and
 //! Wayland alike.
 //!
 //! The method of the keyboards and mice on Wayland (`mouse/linux_devices.rs`) applied to controllers: the devices with
@@ -7,21 +7,24 @@
 //! wake pipe and a plug-in watch with poll() (`linux_poll.rs`), so at idle it sleeps in the kernel. The files belong to
 //! the `input` group, as for the keyboards on Wayland.
 //!
-//! **The sticks never wake the app.** A controller reports its sticks hundreds of times a second while they move. The
-//! kernel's event mask (`EVIOCSMASK`) is set so that this reader gets the buttons, the D-pad and the triggers only; if a
-//! kernel refuses it, the stick events are read and dropped unread, and the Debug event log says so.
+//! **What is read.** The kernel's event mask (`EVIOCSMASK`) is set so that this reader gets the buttons, the D-pad, the
+//! triggers and the two sticks only (not a PlayStation controller's motion sensors, which never stop). A stick wakes the
+//! reader only while it moves: at rest the driver sends nothing. Stick and trigger values go out through
+//! `analog::AnalogState` (dead zone, rounding) and are throttled by the Bus.
 //!
 //! **Plugged in later.** Controllers are often switched on after the app, so the reader also watches /dev/input and
 //! opens a controller when it appears. Only the first controller opened is shown, as on Windows; when it goes away, the
-//! next one is. What the events mean (buttons, the D-pad as a hat, triggers as axes) is in `evdev_bits.rs`.
+//! next one is. What the events mean (buttons, the D-pad as a hat) is in `evdev_bits.rs`, the sticks and triggers in `evdev_axes.rs`.
 
+use super::analog::{AnalogState, Control, Reading};
+use super::evdev_axes::{stick_axes, trigger_axes, Along, StickAxis, Trigger};
 use super::evdev_bits::{
-    bitmap_has, button_change, face_layout, hat_changes, trigger_axes, FaceLayout, Trigger, ABS_HAT0X, ABS_HAT0Y,
-    ABS_X, BTN_SOUTH, BTN_TL2, BTN_TR2,
+    bitmap_has, button_change, face_layout, hat_changes, FaceLayout, ABS_HAT0X, ABS_HAT0Y, ABS_X, BTN_SOUTH, BTN_TL2,
+    BTN_TR2,
 };
 use super::held::HeldButtons;
 use super::names::PadButton;
-use crate::keyboard::KeyEvent;
+use super::Output;
 use crate::linux_poll::{
     clear_device_notices, event_files, every_key_mask, is_denied, mask_with, open_read_only, set_event_mask,
     wait_for_events, watch_device_folder, EV_ABS, EV_KEY, SYN_DROPPED,
@@ -32,7 +35,6 @@ use std::fs::File;
 use std::io::{PipeReader, PipeWriter};
 use std::os::fd::{AsRawFd, RawFd};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
 /// Shown in General when no controller could be opened for lack of permission. The notice about the input group is
@@ -62,6 +64,9 @@ struct Pad {
 struct PadMeaning {
     layout: FaceLayout,
     triggers: Vec<Trigger>,
+    sticks: Vec<StickAxis>,
+    /// Where each stick is now (left, right), as x and y from -1 to 1: an event moves one axis only.
+    stick_places: [(f32, f32); 2],
 }
 
 impl PadMeaning {
@@ -90,10 +95,33 @@ impl PadMeaning {
         Some((trigger.button, down))
     }
 
-    /// The axes this reader asks the kernel for: the D-pad and the triggers, never the sticks.
+    /// The new value of a stick or trigger an event moved, or None for any other event.
+    fn analog(&mut self, event_type: EventType, code: u16, value: i32) -> Option<Reading> {
+        if event_type != EventType::ABSOLUTE {
+            return None;
+        }
+        if let Some(trigger) = self.triggers.iter().find(|trigger| trigger.axis == code) {
+            let control = if trigger.button == PadButton::LeftTrigger {
+                Control::LeftTrigger
+            } else {
+                Control::RightTrigger
+            };
+            return Some(Reading::Trigger(control, trigger.fraction(value)));
+        }
+        let stick = self.sticks.iter().find(|stick| stick.axis == code)?;
+        let place = &mut self.stick_places[usize::from(stick.control == Control::RightStick)];
+        match stick.along {
+            Along::X => place.0 = stick.scaled(value),
+            Along::Y => place.1 = stick.scaled(value),
+        }
+        Some(Reading::Stick(stick.control, place.0, place.1))
+    }
+
+    /// The axes this reader asks the kernel for: the D-pad, the triggers and the sticks.
     fn wanted_axes(&self) -> Vec<u16> {
         let mut axes = vec![ABS_HAT0X, ABS_HAT0Y];
         axes.extend(self.triggers.iter().map(|trigger| trigger.axis));
+        axes.extend(self.sticks.iter().map(|stick| stick.axis));
         axes
     }
 }
@@ -124,23 +152,34 @@ fn has_axis(device: &RawDevice, axis: u16) -> bool {
         .is_some_and(|axes| axes.contains(AbsoluteAxisCode(axis)))
 }
 
-/// The face-button layout and the triggers with the ranges the driver gives them.
+/// The face-button layout, and the triggers and sticks with the ranges the driver gives them.
 fn meaning_of(device: &RawDevice) -> PadMeaning {
-    let layout = face_layout(device.input_id().vendor());
-    let axes = trigger_axes(|axis| has_axis(device, axis));
-    let mut triggers = Vec::new();
-    if let Ok(ranges) = device.get_absinfo() {
-        for (code, info) in ranges {
-            if let Some((axis, button)) = axes.iter().find(|(axis, _)| *axis == code.0) {
-                triggers.push(Trigger::new(*axis, *button, info.minimum(), info.maximum()));
-            }
+    let trigger_list = trigger_axes(|axis| has_axis(device, axis));
+    let stick_list = stick_axes(|axis| has_axis(device, axis));
+    let mut meaning = PadMeaning {
+        layout: face_layout(device.input_id().vendor()),
+        triggers: Vec::new(),
+        sticks: Vec::new(),
+        stick_places: [(0.0, 0.0); 2],
+    };
+    let Ok(ranges) = device.get_absinfo() else {
+        return meaning;
+    };
+    for (code, info) in ranges {
+        let (minimum, maximum) = (info.minimum(), info.maximum());
+        if let Some((axis, button)) = trigger_list.iter().find(|(axis, _)| *axis == code.0) {
+            meaning.triggers.push(Trigger::new(*axis, *button, minimum, maximum));
+        } else if let Some((axis, control, along)) = stick_list.iter().find(|(axis, _, _)| *axis == code.0) {
+            meaning
+                .sticks
+                .push(StickAxis::new(*axis, *control, *along, minimum, maximum));
         }
     }
-    PadMeaning { layout, triggers }
+    meaning
 }
 
-/// Tells the kernel this reader wants the buttons, the D-pad and the triggers, not the sticks.
-fn mask_out_sticks(pad: &Pad) -> std::io::Result<()> {
+/// Tells the kernel this reader wants the buttons, the D-pad, the triggers and the sticks, nothing else.
+fn mask_to_controls(pad: &Pad) -> std::io::Result<()> {
     let fd = pad.device.as_raw_fd();
     set_event_mask(fd, EV_KEY, &every_key_mask())?;
     set_event_mask(fd, EV_ABS, &mask_with(ABS_BITS, &pad.meaning.wanted_axes()))
@@ -184,10 +223,10 @@ impl Pads {
             meaning,
         };
         self.next_slot += 1;
-        // A refusal is not fatal: the stick events are then read and dropped.
-        if let Err(error) = mask_out_sticks(&pad) {
+        // A refusal is not fatal: the other events are then read and dropped.
+        if let Err(error) = mask_to_controls(&pad) {
             crate::debug::log(format!(
-                "controller: this kernel refused the event mask ({error}), stick events are read and dropped unread"
+                "controller: this kernel refused the event mask ({error}), other events are read and dropped unread"
             ));
         }
         self.list.push(pad);
@@ -207,7 +246,7 @@ impl Handle {
     }
 }
 
-pub fn start(tx: Sender<KeyEvent>) -> Result<Handle, String> {
+pub fn start(output: Output) -> Result<Handle, String> {
     let mut pads = Pads::default();
     let denied = pads.open_new();
     let watch = watch_device_folder().ok();
@@ -217,7 +256,7 @@ pub fn start(tx: Sender<KeyEvent>) -> Result<Handle, String> {
     let (wake_reader, wake) = std::io::pipe().map_err(|e| e.to_string())?;
     let join = std::thread::Builder::new()
         .name("gamepad-devices".into())
-        .spawn(move || capture(pads, watch, &wake_reader, &tx))
+        .spawn(move || capture(pads, watch, &wake_reader, &output))
         .map_err(|e| e.to_string())?;
     Ok(Handle { wake, join })
 }
@@ -237,13 +276,28 @@ fn cannot_start(no_controller: bool, denied: bool, watching: bool) -> Option<&'s
     None
 }
 
-/// How many times poll() woke the capture, to show that moving the sticks does not (tests only).
+/// What the overlay shows of the controller on screen: its held buttons and its sticks and triggers.
+#[derive(Default)]
+struct Shown {
+    held: HeldButtons,
+    analog: AnalogState,
+}
+
+impl Shown {
+    /// The shown controller went away or stopped being read: nothing of it stays lit or pushed.
+    fn let_go(&mut self, slot: usize, output: &Output) {
+        output.send_keys(self.held.disconnected(slot));
+        output.send_analog(self.analog.center_all());
+    }
+}
+
+/// How many times poll() woke the capture, to show that an unwanted event does not (tests only).
 #[cfg(test)]
 static WAKES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The capture loop: wait until a controller has events, one is plugged in, or the wake pipe is closed.
-fn capture(mut pads: Pads, mut watch: Option<File>, wake: &PipeReader, tx: &Sender<KeyEvent>) {
-    let mut held = HeldButtons::default();
+fn capture(mut pads: Pads, mut watch: Option<File>, wake: &PipeReader, output: &Output) {
+    let mut shown = Shown::default();
     loop {
         // The watch, when there is one, is the first file waited on; the controllers follow in order.
         let watch_fd: Option<RawFd> = watch.as_ref().map(|file| file.as_raw_fd());
@@ -256,7 +310,7 @@ fn capture(mut pads: Pads, mut watch: Option<File>, wake: &PipeReader, tx: &Send
         WAKES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let plugged_in = watch.is_some() && ready.remove(0);
         // Read the controllers before looking for new ones: an unplugged controller's file name can come back at once.
-        read_ready(&mut pads.list, &ready, &mut held, tx);
+        read_ready(&mut pads.list, &ready, &mut shown, output);
         if plugged_in {
             if let Some(file) = watch.as_mut() {
                 clear_device_notices(file);
@@ -264,16 +318,19 @@ fn capture(mut pads: Pads, mut watch: Option<File>, wake: &PipeReader, tx: &Send
             pads.open_new();
         }
     }
-    send_all(held.release_all(), tx);
+    output.send_keys(shown.held.release_all());
+    output.send_analog(shown.analog.center_all());
 }
 
-/// Reads the controllers that have events. One that fails to read (unplugged) is dropped and lets go of its buttons.
-fn read_ready(list: &mut Vec<Pad>, ready: &[bool], held: &mut HeldButtons, tx: &Sender<KeyEvent>) {
+/// Reads the controllers that have events. One that fails to read (unplugged) is dropped and lets go of everything.
+fn read_ready(list: &mut Vec<Pad>, ready: &[bool], shown: &mut Shown, output: &Output) {
     let mut still_there = Vec::with_capacity(list.len());
     for (mut pad, has_events) in list.drain(..).zip(ready.iter().copied()) {
-        let shown = still_there.is_empty(); // the first controller still there is the one shown
-        if has_events && !read_pad(&mut pad, shown, held, tx) {
-            send_all(held.disconnected(pad.slot), tx);
+        let is_shown = still_there.is_empty(); // the first controller still there is the one shown
+        if has_events && !read_pad(&mut pad, is_shown, shown, output) {
+            if is_shown {
+                shown.let_go(pad.slot, output);
+            }
             continue;
         }
         still_there.push(pad);
@@ -281,68 +338,83 @@ fn read_ready(list: &mut Vec<Pad>, ready: &[bool], held: &mut HeldButtons, tx: &
     *list = still_there;
 }
 
-/// Reads the waiting events of one controller, and passes on its button changes when it is the one shown. False when it
-/// can no longer be read.
-fn read_pad(pad: &mut Pad, shown: bool, held: &mut HeldButtons, tx: &Sender<KeyEvent>) -> bool {
+/// Reads the waiting events of one controller, and passes on what changed when it is the one shown. False when it can
+/// no longer be read.
+fn read_pad(pad: &mut Pad, is_shown: bool, shown: &mut Shown, output: &Output) -> bool {
     let Ok(events) = pad.device.fetch_events() else {
         return false;
     };
     for event in events {
         if event.event_type() == EventType::SYNCHRONIZATION && event.code() == SYN_DROPPED {
             // a release may have been among the dropped events: let go of the buttons rather than leave one lit
-            send_all(held.disconnected(pad.slot), tx);
+            output.send_keys(shown.held.disconnected(pad.slot));
             continue;
         }
-        let changes = pad.meaning.changes(event.event_type(), event.code(), event.value());
-        if !shown {
-            continue; // read so the triggers stay right, but not shown
+        let (event_type, code, value) = (event.event_type(), event.code(), event.value());
+        let changes = pad.meaning.changes(event_type, code, value);
+        let reading = pad.meaning.analog(event_type, code, value);
+        if !is_shown {
+            continue; // read so the triggers and sticks stay right, but not shown
         }
         for (button, down) in changes {
             let events = if down {
-                held.press(pad.slot, button)
+                shown.held.press(pad.slot, button)
             } else {
-                held.release(pad.slot, button)
+                shown.held.release(pad.slot, button)
             };
-            send_all(events, tx);
+            output.send_keys(events);
         }
+        output.send_analog(reading.and_then(|reading| shown.analog.apply(reading)));
     }
     true
-}
-
-fn send_all(events: Vec<KeyEvent>, tx: &Sender<KeyEvent>) {
-    for event in events {
-        let _ = tx.send(event);
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gamepad::evdev_bits::{ABS_RX, ABS_RY, ABS_RZ, ABS_Z};
+    use crate::gamepad::analog::AnalogEvent;
+    use crate::gamepad::evdev_bits::{ABS_RX, ABS_RY, ABS_RZ, ABS_Y, ABS_Z};
+    use crate::keyboard::KeyEvent;
     use evdev::{AbsInfo, AttributeSet, BusType, InputEvent, InputId, UinputAbsSetup};
+    use std::sync::mpsc::Receiver;
     use std::time::Duration;
 
-    /// The left stick's other axis (linux/input-event-codes.h), never read by the app.
-    const ABS_Y: u16 = 0x01;
+    const STICK_MIN: i32 = -32768;
+    const STICK_MAX: i32 = 32767;
 
     fn xbox_meaning() -> PadMeaning {
+        let stick = |axis, control, along| StickAxis::new(axis, control, along, STICK_MIN, STICK_MAX);
         PadMeaning {
             layout: FaceLayout::Letters,
             triggers: vec![
                 Trigger::new(ABS_Z, PadButton::LeftTrigger, 0, 255),
                 Trigger::new(ABS_RZ, PadButton::RightTrigger, 0, 255),
             ],
+            sticks: vec![
+                stick(ABS_X, Control::LeftStick, Along::X),
+                stick(ABS_Y, Control::LeftStick, Along::Y),
+                stick(ABS_RX, Control::RightStick, Along::X),
+                stick(ABS_RY, Control::RightStick, Along::Y),
+            ],
+            stick_places: [(0.0, 0.0); 2],
         }
+    }
+
+    /// An output for tests, and the two streams it sends into.
+    fn test_output() -> (Output, Receiver<KeyEvent>, Receiver<AnalogEvent>) {
+        let (keys, key_stream) = std::sync::mpsc::channel();
+        let (analog, analog_stream) = std::sync::mpsc::channel();
+        (Output { keys, analog }, key_stream, analog_stream)
     }
 
     /// A recorded stream: A, the left stick moving, the D-pad rocked left to right, the left trigger squeezed with its
     /// click, and the sync events between. Only the buttons, the D-pad and the trigger crossing its points are named.
     #[test]
-    fn a_recorded_stream_becomes_buttons_and_no_stick_movement() {
+    fn a_recorded_stream_becomes_buttons() {
         let recorded = [
             (EventType::KEY, BTN_SOUTH, 1),
             (EventType::SYNCHRONIZATION, 0, 0),
-            (EventType::ABSOLUTE, ABS_X, 12000), // the stick: never named
+            (EventType::ABSOLUTE, ABS_X, 12000), // the stick: a value, never a button
             (EventType::ABSOLUTE, ABS_Y, -9000),
             (EventType::KEY, BTN_SOUTH, 0),
             (EventType::ABSOLUTE, ABS_HAT0X, -1),
@@ -373,10 +445,30 @@ mod tests {
     }
 
     #[test]
+    fn sticks_and_triggers_become_values() {
+        let mut meaning = xbox_meaning();
+        let mut read = |code, value| meaning.analog(EventType::ABSOLUTE, code, value);
+        assert_eq!(
+            read(ABS_X, STICK_MAX),
+            Some(Reading::Stick(Control::LeftStick, 1.0, 0.0))
+        );
+        assert_eq!(
+            read(ABS_Y, STICK_MIN),
+            Some(Reading::Stick(Control::LeftStick, 1.0, -1.0)),
+            "the other axis keeps x"
+        );
+        assert_eq!(read(ABS_RZ, 255), Some(Reading::Trigger(Control::RightTrigger, 1.0)));
+        assert_eq!(read(ABS_HAT0X, 1), None, "the D-pad is buttons only");
+        assert_eq!(meaning.analog(EventType::KEY, BTN_SOUTH, 1), None);
+    }
+
+    #[test]
     fn digital_triggers_are_buttons() {
         let mut meaning = PadMeaning {
             layout: FaceLayout::Letters,
             triggers: Vec::new(),
+            sticks: Vec::new(),
+            stick_places: [(0.0, 0.0); 2],
         };
         assert_eq!(
             meaning.changes(EventType::KEY, BTN_TR2, 1),
@@ -385,12 +477,13 @@ mod tests {
     }
 
     #[test]
-    fn the_mask_asks_for_the_d_pad_and_triggers_only() {
+    fn the_mask_asks_for_the_controls_only() {
         let wanted = xbox_meaning().wanted_axes();
-        assert_eq!(wanted, vec![ABS_HAT0X, ABS_HAT0Y, ABS_Z, ABS_RZ]);
-        for stick in [ABS_X, ABS_Y, ABS_RX, ABS_RY] {
-            assert!(!wanted.contains(&stick));
-        }
+        assert_eq!(
+            wanted,
+            vec![ABS_HAT0X, ABS_HAT0Y, ABS_Z, ABS_RZ, ABS_X, ABS_Y, ABS_RX, ABS_RY]
+        );
+        assert!(!wanted.contains(&ABS_THROTTLE), "an axis that is not a control");
     }
 
     #[test]
@@ -404,8 +497,8 @@ mod tests {
     #[test]
     fn stops_promptly_while_waiting() {
         let (wake_reader, wake) = std::io::pipe().unwrap();
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let join = std::thread::spawn(move || capture(Pads::default(), None, &wake_reader, &tx));
+        let (output, _keys, _analog) = test_output();
+        let join = std::thread::spawn(move || capture(Pads::default(), None, &wake_reader, &output));
         drop(wake);
         join.join().unwrap();
     }
@@ -420,6 +513,8 @@ mod tests {
     /// An Xbox 360 controller's USB numbers, so the virtual one is read as Xbox-style.
     const MICROSOFT: u16 = 0x045e;
     const XBOX_360: u16 = 0x028e;
+    /// An axis the app never asks for, standing in for a PlayStation controller's motion sensors.
+    const ABS_THROTTLE: u16 = 0x06;
 
     fn axis(code: u16, minimum: i32, maximum: i32) -> UinputAbsSetup {
         UinputAbsSetup::new(AbsoluteAxisCode(code), AbsInfo::new(0, minimum, maximum, 0, 0, 0))
@@ -432,10 +527,11 @@ mod tests {
             keys.insert(KeyCode(code));
         }
         let axes = [
-            axis(ABS_X, -32768, 32767),
-            axis(ABS_Y, -32768, 32767),
-            axis(ABS_RX, -32768, 32767),
-            axis(ABS_RY, -32768, 32767),
+            axis(ABS_X, STICK_MIN, STICK_MAX),
+            axis(ABS_Y, STICK_MIN, STICK_MAX),
+            axis(ABS_RX, STICK_MIN, STICK_MAX),
+            axis(ABS_RY, STICK_MIN, STICK_MAX),
+            axis(ABS_THROTTLE, 0, 255),
             axis(ABS_Z, 0, 255),
             axis(ABS_RZ, 0, 255),
             axis(ABS_HAT0X, -1, 1),
@@ -459,7 +555,7 @@ mod tests {
         device.emit(&[InputEvent::new(event_type.0, code, value)]).unwrap();
     }
 
-    fn expect(rx: &std::sync::mpsc::Receiver<KeyEvent>, wanted: &[(bool, &str)]) {
+    fn expect(rx: &Receiver<KeyEvent>, wanted: &[(bool, &str)]) {
         for (down, code) in wanted {
             let event = rx.recv_timeout(WAIT).expect("every change should arrive");
             assert_eq!((event.down, event.code), (*down, *code));
@@ -470,8 +566,8 @@ mod tests {
     #[ignore = "needs /dev/uinput (the Linux tests workflow)"]
     fn captures_a_virtual_controller() {
         let mut device = virtual_controller();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let handle = start(tx).expect("capture should start when the controllers can be read");
+        let (output, rx, _analog) = test_output();
+        let handle = start(output).expect("capture should start when the controllers can be read");
         emit(&mut device, EventType::KEY, BTN_SOUTH, 1);
         emit(&mut device, EventType::KEY, BTN_SOUTH, 0);
         emit(&mut device, EventType::KEY, 0x133, 1); // X on an Xbox controller
@@ -499,8 +595,8 @@ mod tests {
     #[test]
     #[ignore = "needs /dev/uinput (the Linux tests workflow)"]
     fn a_controller_plugged_in_later_is_picked_up() {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let handle = start(tx).expect("capture should start and wait for a controller");
+        let (output, rx, _analog) = test_output();
+        let handle = start(output).expect("capture should start and wait for a controller");
         let mut device = virtual_controller();
         emit(&mut device, EventType::KEY, BTN_SOUTH, 1);
         emit(&mut device, EventType::KEY, BTN_SOUTH, 0);
@@ -508,29 +604,57 @@ mod tests {
         handle.stop();
     }
 
-    /// The point of the mask: moving both sticks 1,000 times neither sends anything nor wakes the capture.
+    /// A stick pushed right and let go arrives as values, the last one centered; letting go of the controller (unplugging
+    /// it) leaves nothing pushed.
     #[test]
     #[ignore = "needs /dev/uinput (the Linux tests workflow)"]
-    fn the_sticks_never_wake_the_capture() {
+    fn sticks_and_triggers_arrive_as_values() {
+        let mut device = virtual_controller();
+        let (output, _keys, analog) = test_output();
+        let handle = start(output).expect("capture should start when the controllers can be read");
+        emit(&mut device, EventType::ABSOLUTE, ABS_RX, STICK_MAX);
+        emit(&mut device, EventType::ABSOLUTE, ABS_RX, 0);
+        emit(&mut device, EventType::ABSOLUTE, ABS_Z, 128);
+        let seen: Vec<AnalogEvent> = (0..3).map(|_| analog.recv_timeout(WAIT).expect("a value")).collect();
+        let values: Vec<(&str, i8, i8)> = seen
+            .iter()
+            .map(|event| (event.control.name(), event.x, event.y))
+            .collect();
+        assert_eq!(
+            values,
+            vec![("PadStickR", 100, 0), ("PadStickR", 0, 0), ("PadLT", 50, 0)]
+        );
+        drop(device);
+        let released = analog.recv_timeout(WAIT).expect("unplugging lets go of the trigger");
+        assert_eq!((released.control.name(), released.x), ("PadLT", 0));
+        handle.stop();
+    }
+
+    /// The point of the mask: an axis that is not a control, moved 1,000 times, neither sends anything nor wakes the
+    /// capture.
+    #[test]
+    #[ignore = "needs /dev/uinput (the Linux tests workflow)"]
+    fn other_axes_never_wake_the_capture() {
         use std::sync::atomic::Ordering;
         let mut device = virtual_controller();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let handle = start(tx).expect("capture should start when the controllers can be read");
+        let (output, keys, analog) = test_output();
+        let handle = start(output).expect("capture should start when the controllers can be read");
         std::thread::sleep(Duration::from_millis(300));
         let before = WAKES.load(Ordering::SeqCst);
         for step in 0..1000 {
-            for stick in [ABS_X, ABS_Y, ABS_RX, ABS_RY] {
-                emit(&mut device, EventType::ABSOLUTE, stick, step * 30);
-            }
+            emit(&mut device, EventType::ABSOLUTE, ABS_THROTTLE, step % 256);
             emit(&mut device, EventType::SYNCHRONIZATION, 0, 0);
         }
         std::thread::sleep(Duration::from_millis(500));
         assert_eq!(
             WAKES.load(Ordering::SeqCst),
             before,
-            "moving the sticks must not wake the capture thread"
+            "an axis that is not a control must not wake the capture thread"
         );
-        assert!(rx.try_recv().is_err(), "moving the sticks must send nothing");
+        assert!(
+            keys.try_recv().is_err() && analog.try_recv().is_err(),
+            "and must send nothing"
+        );
         handle.stop();
     }
 
@@ -538,8 +662,8 @@ mod tests {
     #[test]
     #[ignore = "needs a device and a user outside the input group (the Linux tests workflow)"]
     fn without_the_input_group_the_error_says_so() {
-        let (tx, _rx) = std::sync::mpsc::channel();
-        let error = start(tx)
+        let (output, _keys, _analog) = test_output();
+        let error = start(output)
             .err()
             .expect("no controller should open without the input group");
         assert_eq!(error, NO_PERMISSION);

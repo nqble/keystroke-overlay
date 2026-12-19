@@ -5,6 +5,8 @@
 //! * Host/Origin checks stop DNS-rebinding and other websites from opening
 //!   the WebSocket and watching your keystrokes.
 
+use crate::gamepad::analog::not_at_rest;
+use crate::gamepad::AnalogEvent;
 use crate::keyboard::{Bus, KeyEvent};
 use crate::settings::{public_settings, Paths};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -386,13 +388,24 @@ fn cfg_msg(st: &St, kind: &str) -> Message {
             .into(),
     )
 }
+/// A stick or trigger value: the `a` message (docs/PROTOCOL.md).
+fn analog_msg(event: AnalogEvent) -> Message {
+    Message::Text(event.to_json().to_string().into())
+}
+/// Everything held right now, for a page that connects or fell behind: the keys, and the sticks and triggers not at
+/// rest (`analog`, the same objects as `a` messages; older pages ignore the field).
 fn snapshot(st: &St) -> Message {
-    let held: Vec<&str> = if st.shared.bus.paused.load(Ordering::Relaxed) {
-        vec![]
-    } else {
-        st.shared.bus.held.lock().unwrap().iter().copied().collect()
-    };
-    Message::Text(json!({ "t": "snap", "down": held }).to_string().into())
+    let bus = &st.shared.bus;
+    if bus.paused.load(Ordering::Relaxed) {
+        return Message::Text(json!({ "t": "snap", "down": [], "analog": [] }).to_string().into());
+    }
+    let held: Vec<&str> = bus.held.lock().unwrap().iter().copied().collect();
+    let analog = not_at_rest(&bus.analog_last.lock().unwrap());
+    Message::Text(
+        json!({ "t": "snap", "down": held, "analog": analog })
+            .to_string()
+            .into(),
+    )
 }
 
 /// One task per connected overlay. Sleeps until a key event/config change.
@@ -400,6 +413,7 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
     let _overlay_count = counted.then(|| OverlayCount::start(&st.shared.overlays));
     let _watch = st.shared.bus.watch_guard(); // the keyboard-hook watch runs while a page is connected
     let mut keys = st.shared.bus.tx.subscribe();
+    let mut analog = st.shared.bus.analog_tx.subscribe();
     let mut cfg = st.shared.cfg_tx.subscribe();
     let mut shutdown = st.sd.clone();
     if sock.send(snapshot(&st)).await.is_err() {
@@ -411,6 +425,12 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
                 Ok(_) if st.shared.bus.paused.load(Ordering::Relaxed) => continue,
                 Ok(event) => ev_msg(event),
                 Err(broadcast::error::RecvError::Lagged(_)) => snapshot(&st), // resync, no stuck keys
+                Err(_) => break,
+            },
+            analog_result = analog.recv() => match analog_result {
+                Ok(_) if st.shared.bus.paused.load(Ordering::Relaxed) => continue,
+                Ok(event) => analog_msg(event),
+                Err(broadcast::error::RecvError::Lagged(_)) => snapshot(&st), // resync to the latest values
                 Err(_) => break,
             },
             cfg_result = cfg.recv() => match cfg_result {

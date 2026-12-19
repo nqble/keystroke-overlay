@@ -1,10 +1,11 @@
-//! Which XInput buttons changed between two readings: the plain logic of the XInput trial (gamepad/xinput.rs), with no
+//! Which XInput buttons changed between two readings, and its sticks and triggers as values: the plain logic of the XInput trial (gamepad/xinput.rs), with no
 //! Windows call in it, so it is built and tested in every build.
 //!
 //! XInput hands back a 16-bit button word and the two triggers as 0 to 255. The trial keeps, for each controller, the
 //! buttons pressed at the last reading as one bit set (`Pressed`): XInput's own button bits, plus two bits of ours for
 //! the triggers (future-inputs.md §3).
 
+use super::analog::{Control, Reading};
 use super::names::PadButton;
 
 /// XInput serves at most four controllers (XUSER_MAX_COUNT in XInput.h).
@@ -77,6 +78,22 @@ fn trigger_down(value: u8, was_down: bool) -> bool {
     value >= threshold
 }
 
+/// The largest value of a stick axis and of a trigger (XInput.h: SHORT and BYTE).
+const STICK_FULL: f32 = 32767.0;
+const TRIGGER_FULL: f32 = 255.0;
+
+/// A reading's sticks and triggers, scaled for the overlay: sticks from -1 to 1 with down positive (XInput counts up as
+/// positive, so y is turned over), triggers from 0 to 1.
+pub fn readings(sticks: [i16; 4], left_trigger: u8, right_trigger: u8) -> [Reading; 4] {
+    let axis = |index: usize| (f32::from(sticks[index]) / STICK_FULL).clamp(-1.0, 1.0);
+    [
+        Reading::Stick(Control::LeftStick, axis(0), -axis(1)),
+        Reading::Stick(Control::RightStick, axis(2), -axis(3)),
+        Reading::Trigger(Control::LeftTrigger, f32::from(left_trigger) / TRIGGER_FULL),
+        Reading::Trigger(Control::RightTrigger, f32::from(right_trigger) / TRIGGER_FULL),
+    ]
+}
+
 /// The buttons that changed, each with whether it is now down. Bits with no button (XInput's unused ones) are ignored.
 pub fn changes(before: Pressed, now: Pressed) -> Vec<(PadButton, bool)> {
     let changed = before ^ now;
@@ -126,6 +143,19 @@ mod tests {
             changes(down, pressed(0, 101, 0, down)),
             vec![(PadButton::LeftTrigger, false)]
         );
+    }
+
+    #[test]
+    fn sticks_turn_over_y_and_triggers_scale_to_one() {
+        let [left, right, left_trigger, right_trigger] = readings([32767, 32767, -32768, 0], 0, 255);
+        assert_eq!(
+            left,
+            Reading::Stick(Control::LeftStick, 1.0, -1.0),
+            "pushed up and right"
+        );
+        assert_eq!(right, Reading::Stick(Control::RightStick, -1.0, -0.0), "left, clamped");
+        assert_eq!(left_trigger, Reading::Trigger(Control::LeftTrigger, 0.0));
+        assert_eq!(right_trigger, Reading::Trigger(Control::RightTrigger, 1.0));
     }
 
     #[test]
