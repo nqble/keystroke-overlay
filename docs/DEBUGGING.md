@@ -83,25 +83,19 @@ the steps.
 
 3. Add a check to `tests/e2e/suites/debug.mjs` and run `npm run test:e2e -- --suite debug`.
 
-## Trying the controller trial
+## Trying controller input
 
 Controller buttons on Windows, read with our own code ([the plan](proposals/controllers.md)): Raw Input wakes the app
 only when a controller sends something or is plugged in or out, then it reads the four XInput slots once, so nothing
 polls. Buttons light the keys named `PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger
 counts as pressed past half way. It uses XInputGetStateEx when Windows has it, to see the Home button; the event log
-says which reader it uses. Xbox-style controllers only.
+says which reader it uses. Xbox-style controllers only; Linux and macOS answer "not available on this system yet".
 
-**It is not in the app people download.** The code (`src-tauri/src/gamepad/xinput.rs`) is built only with the cargo
-feature `gamepad-xinput`, and even then it starts only when `KEYOVERLAY_GAMEPAD` is set at launch. There is no switch in
-the settings window yet. While it runs, buttons are handled like keys (memory only, sent only to the local overlay), and
-the event log says when a slot connects or disconnects, never a button or a controller's name.
-
-| Shell | Commands (from the project folder) |
-|---|---|
-| PowerShell | `$env:KEYOVERLAY_GAMEPAD = "xinput"` then `npm run dev:debug -- --features gamepad-xinput` |
-| Command Prompt | `set KEYOVERLAY_GAMEPAD=xinput` then `npm run dev:debug -- --features gamepad-xinput` |
-
-`xinput-cycle` turns it on and off 20 times first, to show nothing is left behind.
+Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs. Until the settings window
+has its switch, turn it on from the debugging connection: `window.__TAURI__.core.invoke("set_gamepad_input", { enabled:
+true })` (it saves the setting only when the capture started). `get_state` says whether it runs (`gamepadRunning`).
+Buttons are handled like keys (memory only, sent only to the local overlay), and the event log says when a slot
+connects or disconnects, never a button or a controller's name.
 
 **See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, save this as
 `controller.json` and add it with Layout tab → Import:
@@ -132,9 +126,9 @@ the event log says when a slot connects or disconnects, never a button or a cont
 }
 ```
 
-**What to measure,** each against the same build run without the variable, settings window closed: with a controller
-connected and untouched, no thread waking more than about once a second (Process Explorer, or the
-`\Thread(keyoverlay*)\Context Switches/sec` counter); the thread count after `xinput-cycle` the same as after `xinput`;
+**What to measure,** settings window closed, against a run with the input off: with a controller connected and
+untouched, no thread waking more than about once a second (Process Explorer, or the
+`\Thread(keyoverlay*)\Context Switches/sec` counter); the thread count the same after turning it off and on 20 times;
 every button, Home included, lighting the layout; the buttons still arriving with a full-screen game in front. If no
 button arrives at all, the controller has no Raw Input (HID) side on that PC: say which controller. Results go in
 [the plan](proposals/controllers.md).

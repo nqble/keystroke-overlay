@@ -1,9 +1,8 @@
-//! Windows: controller buttons with no library (docs/proposals/controllers.md). Built only with the cargo feature `gamepad-xinput` and started only by
-//! KEYOVERLAY_GAMEPAD=xinput (or `xinput-cycle`), docs/DEBUGGING.md.
+//! Windows: controller buttons with no library (docs/proposals/controllers.md). Started and stopped by the Bus
+//! (`keyboard::Bus::set_gamepad`) while `inputs.gamepad.enabled` is on.
 //!
 //! Why: XInput can only be polled; a library that polls it every 10 ms wakes the app about 100 times a second
-//! (measured with gilrs, docs/decisions/0018-controllers-use-our-own-code.md). Here
-//! nothing polls. A message-only window asks Windows for a copy of controller input through Raw Input (usages 1/5
+//! (measured with gilrs, docs/decisions/0018-controllers-use-our-own-code.md). Here nothing polls. A message-only window asks Windows for a copy of controller input through Raw Input (usages 1/5
 //! gamepad and 1/4 joystick, `RIDEV_INPUTSINK` so it works while a game has focus, `RIDEV_DEVNOTIFY` for plug-in and
 //! unplug), the same way as `keyboard/rawinput.rs`. The Raw Input record itself is never read: it only wakes the thread,
 //! which then reads XInput once for each of its four slots. While nobody touches a controller, the thread sleeps in
@@ -11,6 +10,7 @@
 //!
 //! The Home button: the documented XInputGetState never reports it. Windows's xinput1_4.dll also has XInputGetStateEx
 //! (undocumented, ordinal 100), which does; it is used when present, and the event log says which one is used.
+//! Only Xbox-style controllers that also have a Raw Input (HID) side wake the reader (the decision's Consequences).
 //!
 //! Privacy: only button names, in memory, down the keyboard's channel. The event log says when a slot connects or
 //! disconnects and which reader is used, never a button or a controller's name.
@@ -31,12 +31,6 @@ use windows::Win32::UI::Input::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// The environment variable that starts this trial.
-const SWITCH: &str = "KEYOVERLAY_GAMEPAD";
-
-/// How many times `xinput-cycle` turns controllers on and off first, to show nothing is left behind.
-const ON_OFF_CYCLES: usize = 20;
-
 /// Raw Input's "generic desktop" page and its gamepad and joystick usages (the HID usage tables).
 const GENERIC_DESKTOP: u16 = 1;
 const GAMEPAD_USAGE: u16 = 5;
@@ -56,7 +50,7 @@ struct PadReading {
     buttons: u16,
     left_trigger: u8,
     right_trigger: u8,
-    /// The sticks: in the layout, never read (moving values are work order step 3).
+    /// The sticks: in the layout, never read yet (moving values are a later step of the plan).
     sticks: [i16; 4],
     reserved: u32,
 }
@@ -75,29 +69,6 @@ struct State {
 thread_local! {
     // Only touched from the controller thread.
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
-}
-
-/// Starts the trial if KEYOVERLAY_GAMEPAD asks for it (main.rs, at launch); it then runs until the app quits.
-pub fn start_trial_if_asked(tx: Sender<KeyEvent>) {
-    let cycles = match std::env::var(SWITCH).ok().as_deref() {
-        Some("xinput") => 0,
-        Some("xinput-cycle") => ON_OFF_CYCLES,
-        _ => return,
-    };
-    for _ in 0..cycles {
-        match start(tx.clone()) {
-            Ok(handle) => handle.stop(),
-            Err(_) => break, // the start below logs why
-        }
-    }
-    if cycles > 0 {
-        crate::debug::log(format!("controller trial (xinput): turned on and off {cycles} times"));
-    }
-    match start(tx) {
-        // Not stopped: the capture runs until the app quits.
-        Ok(_handle) => crate::debug::log("controller trial (xinput): on"),
-        Err(problem) => crate::debug::log(format!("controller trial (xinput): couldn't start: {problem}")),
-    }
 }
 
 pub struct Handle {
@@ -138,7 +109,7 @@ fn load_reader() -> Result<GetState, String> {
     unsafe {
         let library = LoadLibraryW(w!("xinput1_4.dll")).map_err(|error| format!("XInput is missing ({error})"))?;
         if let Some(found) = GetProcAddress(library, PCSTR(GET_STATE_EX_ORDINAL as *const u8)) {
-            crate::debug::log("controller trial (xinput): reading with XInputGetStateEx (Home can be seen)");
+            crate::debug::log("controller input: reading with XInputGetStateEx (Home can be seen)");
             return Ok(std::mem::transmute::<unsafe extern "system" fn() -> isize, GetState>(
                 found,
             ));
@@ -146,7 +117,7 @@ fn load_reader() -> Result<GetState, String> {
         let Some(found) = GetProcAddress(library, s!("XInputGetState")) else {
             return Err("XInput has no XInputGetState".into());
         };
-        crate::debug::log("controller trial (xinput): reading with XInputGetState (no Home)");
+        crate::debug::log("controller input: reading with XInputGetState (no Home)");
         Ok(std::mem::transmute::<unsafe extern "system" fn() -> isize, GetState>(
             found,
         ))
@@ -275,9 +246,7 @@ impl State {
         let before = match self.pads[pad] {
             Some(pressed) => pressed,
             None => {
-                crate::debug::log(format!(
-                    "controller trial (xinput): a controller connected in slot {pad}"
-                ));
+                crate::debug::log(format!("controller input: a controller connected in slot {pad}"));
                 0
             }
         };
@@ -299,9 +268,7 @@ impl State {
         if self.pads[pad].take().is_none() {
             return Vec::new();
         }
-        crate::debug::log(format!(
-            "controller trial (xinput): the controller in slot {pad} disconnected"
-        ));
+        crate::debug::log(format!("controller input: the controller in slot {pad} disconnected"));
         self.held.disconnected(pad)
     }
 }

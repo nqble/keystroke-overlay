@@ -42,7 +42,7 @@ keystroke-overlay/
 │       │   └── macos_labels.rs macOS: what each typing key prints on the user's keyboard (key labels for other languages)
 │       ├── linux_poll.rs   Linux: what both device readers (keyboard and mouse) share: the device folder, opening read-only, poll() with a wake pipe
 │       ├── mouse/          mouse buttons and wheel (plan: docs/proposals/mouse-input.md); off by default (inputs.mouse.enabled); the Windows, Linux and macOS methods work
-│       ├── gamepad/        controllers, our own code (docs/proposals/controllers.md); so far a Windows trial: Raw Input + XInput, cargo feature `gamepad-xinput`, started by KEYOVERLAY_GAMEPAD=xinput
+│       ├── gamepad/        one game controller's buttons (docs/proposals/controllers.md); off by default (inputs.gamepad.enabled); Windows: Raw Input wakes it, then it reads XInput; Linux and macOS not yet
 │       │   ├── names.rs      every system's button and wheel codes -> our names (Windows, X11, evdev, macOS; tested everywhere)
 │       │   ├── wheel.rs      wheel turns -> whole notches, and one press per direction per MIN_TAP_MS (tested everywhere)
 │       │   ├── rawinput.rs   the Windows method: Raw Input (started by Bus::set_mouse, the command set_mouse_input)

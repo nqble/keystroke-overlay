@@ -76,6 +76,7 @@ fn main() {
             commands::keyboard_access::restart_app,
             commands::settings::set_input_method,
             commands::settings::set_mouse_input,
+            commands::settings::set_gamepad_input,
             commands::settings::set_secure_link,
             commands::settings::regenerate_link_key,
             commands::assets::list_fonts,
@@ -172,8 +173,6 @@ fn start_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     key_labels::init(app.handle()); // what the user's keyboard prints, asked now and on each layout switch
 
     let shared = make_shared(cfg, paths, method);
-    #[cfg(all(windows, feature = "gamepad-xinput"))]
-    gamepad::xinput::start_trial_if_asked(shared.bus.event_sender()); // only in a build with the trial (docs/DEBUGGING.md)
     let (srv, err) = match server::start(shared.clone(), port) {
         Ok(handle) => (Some(handle), None),
         Err(e) => (None, Some(e)),
@@ -250,6 +249,13 @@ fn make_shared(cfg: serde_json::Value, paths: Paths, method: keyboard::Method) -
         match shared.bus.set_mouse(true) {
             Ok(()) => debug::log("mouse input on"),
             Err(e) => debug::log(format!("mouse input could not start: {e}")),
+        }
+    }
+    // One game controller's buttons, likewise only when turned on.
+    if shared.settings.read().unwrap()["inputs"]["gamepad"]["enabled"] == true {
+        match shared.bus.set_gamepad(true) {
+            Ok(()) => debug::log("controller input on"),
+            Err(e) => debug::log(format!("controller input could not start: {e}")),
         }
     }
     shared

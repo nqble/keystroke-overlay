@@ -45,7 +45,7 @@ controllers for writing and can't be stopped on macOS.
 **Measured on Windows** (2026-12-19, Windows 11, a GameSir controller made for Xbox, connected and untouched, a debug
 build of the trial): all 17 buttons with the right names, Home included; buttons still arrive with a full-screen game in
 front; wake-ups under 1 a second, 0 ms CPU per 30 s; 20 on/off switches leave nothing behind. To try it:
-docs/DEBUGGING.md, "Trying the controller trial".
+docs/DEBUGGING.md, "Trying controller input".
 
 ## How it works
 
@@ -99,8 +99,8 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 Each step is one small commit with `npm test` and the checks between steps.
 
 1. ~~Trial on Windows, measured~~ (done 2026-12-19).
-2. The setting `inputs.gamepad.enabled`; `Bus::set_gamepad`; the command; start at launch. The Windows reader is built in
-   every Windows build (no cargo feature, no environment variable); other systems answer "not available yet".
+2. ~~The setting `inputs.gamepad.enabled`; `Bus::set_gamepad`; the command; start at launch~~ (built). The Windows
+   reader is in every Windows build; other systems answer "not available yet".
 3. The settings window card, hooks in `tests/README.md`, visual baselines.
 4. PRIVACY.md, USER-GUIDE.md, README.md, future-inputs.md status; this plan's status.
 5. Linux reader with the CI virtual-controller tests.
