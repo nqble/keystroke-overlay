@@ -152,15 +152,19 @@ check(
     (await state()).gamepadRunning === false &&
     (await state()).settings.inputs.gamepad.enabled === false,
 );
+// Measured after that first on/off: loading XInput for the first time can start threads of Windows's own, once per run
+// (the mouse has nothing like it). What must not happen is a thread left behind by each on/off.
+await sleep(500);
+const threadsAfterFirstGamepad = procStats()[0];
 for (let i = 0; i < 10; i++) {
   await p.invoke('set_gamepad_input', { enabled: true });
   await p.invoke('set_gamepad_input', { enabled: false });
 }
 await sleep(500);
 check(
-  'ten controller on/off cycles leave no thread behind',
-  procStats()[0] <= threadsBeforeGamepad,
-  `${threadsBeforeGamepad} before, ${procStats()[0]} after`,
+  'ten more controller on/off cycles leave no thread behind',
+  procStats()[0] <= threadsAfterFirstGamepad,
+  `${threadsBeforeGamepad} before the first on, ${threadsAfterFirstGamepad} after the first off, ${procStats()[0]} after ten more`,
 );
 
 stream.close();
