@@ -60,6 +60,13 @@ export const POINTER_POSITION =
  */
 export const MOUSE_MOVEMENT_CODES = /\b(REL_X|REL_Y|ABS_X|ABS_Y)\b/;
 
+/**
+ * Sending anything to a game controller: XInput's rumble call (`XInputSetState`) and the Linux force-feedback upload
+ * (`EVIOCSFF`). The controller input only reads buttons (docs/proposals/controllers.md), so none of this is allowed
+ * anywhere in the app's Rust code.
+ */
+export const CONTROLLER_SEND = /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION)\b/;
+
 /** Logging and printing: a log line is how keystrokes usually leak. Never allowed. */
 export const LOG = /\b(println!|eprintln!|print!|eprint!|dbg!|log::|tracing::|env_logger)/;
 

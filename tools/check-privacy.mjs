@@ -3,6 +3,7 @@
 //   * listens on anything but 127.0.0.1, or listens outside server.rs
 //   * writes files from the keyboard hook, the mouse or controller capture, or the overlay server
 //   * asks where the mouse pointer is or how it moves (the mouse input reads buttons and the wheel only)
+//   * sends anything to a game controller (rumble): the controller input only reads buttons
 //   * does more than listen on macOS: a key-event tap that is not listen-only, or injected key events
 //   * does more than read the keyboards on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
 //   * logs/prints anything (a log line is how keystrokes usually leak)
@@ -13,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  CONTROLLER_SEND,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -70,6 +72,7 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
   scan(file, text, LINUX_ACTIVE, (n) =>
     bad(file, n, 'Linux key capture must only read the keyboards: no grab, virtual device or sent events'),
   );
+  scan(file, text, CONTROLLER_SEND, (n) => bad(file, n, 'nothing may be sent to a game controller (rumble)'));
   scan(file, text, POINTER_POSITION, (n) =>
     bad(
       file,
@@ -180,5 +183,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
+  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, nothing sent to a controller, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
 );
