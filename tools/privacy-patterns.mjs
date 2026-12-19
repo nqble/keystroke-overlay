@@ -60,26 +60,7 @@ export const POINTER_POSITION =
  */
 export const MOUSE_MOVEMENT_CODES = /\b(REL_X|REL_Y|ABS_X|ABS_Y)\b/;
 
-/**
- * The controller library (gilrs, only in a build with the cargo feature `gamepad`). Allowed only in
- * src-tauri/src/gamepad/mod.rs, so one file shows everything the app asks of it.
- */
-export const GAMEPAD_LIB = /\bgilrs(_core)?::|\b(use|extern\s+crate)\s+(::)?gilrs(_core)?\b/;
-
-/**
- * Sending anything to a controller: turning gilrs's force feedback (rumble) on, or using its effects. Never allowed. With
- * force feedback on, gilrs also starts a thread that wakes every 50 ms forever.
- */
-export const GAMEPAD_RUMBLE =
-  /\.with_force_feedback\s*\((?!\s*false\s*\))|\bff::|\bset_ff_state\b|\bEffect(Builder)?\b/;
-
-/** What gamepad/mod.rs must say when it builds gilrs: force feedback off (gilrs's own default is on). */
-export const GAMEPAD_NO_RUMBLE = /\.with_force_feedback\s*\(\s*false\s*\)/;
-
-/**
- * Logging and printing: a log line is how keystrokes usually leak. Never allowed. Not installing a logger is also what
- * keeps the libraries' own log lines silent: gilrs, for example, logs every controller event at trace level.
- */
+/** Logging and printing: a log line is how keystrokes usually leak. Never allowed. */
 export const LOG = /\b(println!|eprintln!|print!|eprint!|dbg!|log::|tracing::|env_logger)/;
 
 /** Joins a path that rustfmt or a person split over lines ("std::fs\n    ::write"), so the line-by-line patterns see it. */

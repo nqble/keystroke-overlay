@@ -1,6 +1,5 @@
 //! The controller buttons held right now, so that none stays lit when its controller goes away or capture stops
-//! (gamepad/mod.rs sends what these functions return). Plain logic with no library behind it, so it is built and tested
-//! in every build, also without the `gamepad` cargo feature.
+//! (each system's method sends what these functions return). Plain logic, built and tested in every build.
 
 use super::names::{button_name, PadButton};
 use crate::keyboard::KeyEvent;
@@ -9,17 +8,15 @@ use crate::keyboard::KeyEvent;
 /// or capture stops.
 #[derive(Default)]
 pub struct HeldButtons {
-    /// The gilrs id of the controller the held buttons are on.
+    /// The slot (XInput's 0 to 3) of the controller the held buttons are on.
     pad: Option<usize>,
     names: Vec<&'static str>,
 }
 
 impl HeldButtons {
-    /// A press on the shown controller. Nothing for a button without a name or one already held.
+    /// A press on the shown controller. Nothing for a button already held.
     pub fn press(&mut self, pad: usize, button: PadButton) -> Vec<KeyEvent> {
-        let Some(code) = button_name(button) else {
-            return Vec::new();
-        };
+        let code = button_name(button);
         let mut events = Vec::new();
         if self.pad != Some(pad) {
             events = self.release_all(); // the shown controller changed
@@ -34,9 +31,7 @@ impl HeldButtons {
 
     /// A release on any controller: only a button held on the shown one is released.
     pub fn release(&mut self, pad: usize, button: PadButton) -> Vec<KeyEvent> {
-        let Some(code) = button_name(button) else {
-            return Vec::new();
-        };
+        let code = button_name(button);
         if self.pad != Some(pad) || !self.names.contains(&code) {
             return Vec::new();
         }
@@ -74,13 +69,6 @@ mod tests {
         assert!(held.press(0, PadButton::South).is_empty(), "already held");
         assert_eq!(seen(&held.release(0, PadButton::South)), [(false, "PadA")]);
         assert!(held.release(0, PadButton::South).is_empty(), "already released");
-    }
-
-    #[test]
-    fn buttons_without_a_name_send_nothing() {
-        let mut held = HeldButtons::default();
-        assert!(held.press(0, PadButton::Other).is_empty());
-        assert!(held.release(0, PadButton::Other).is_empty());
     }
 
     #[test]

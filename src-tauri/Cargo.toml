@@ -25,16 +25,8 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 include_dir = "0.7"
 getrandom = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
-# Game controllers, for a trial only (gamepad/mod.rs; docs/DEBUGGING.md, "Trying the controller trial"). Built only with
-# `--features gamepad`, so the app as shipped, CI's builds and a plain `cargo build` don't contain it. Not approved as a
-# dependency yet: the maintainer decides after the trial (docs/proposals/controllers-gilrs.md). The `xinput` backend, not
-# the default `wgi`: Windows.Gaming.Input only reports controllers to an app with a window in focus.
-gilrs = { version = "0.11", optional = true, default-features = false, features = ["xinput"] }
-
 [features]
-# The controller trial (gilrs above). Off by default.
-gamepad = ["dep:gilrs"]
-# The second controller trial, Windows only and with no new crate: Raw Input wakes it, then it reads XInput
+# The controller trial, Windows only and with no new crate: Raw Input wakes it, then it reads XInput
 # (src/gamepad/xinput.rs, docs/DEBUGGING.md). Off by default.
 gamepad-xinput = []
 

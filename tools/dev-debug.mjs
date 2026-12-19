@@ -1,6 +1,6 @@
 // Starts the app for development with everything a developer wants switched on:
 //   npm run dev:debug
-//   npm run dev:debug -- --features gamepad     (anything after -- goes to `tauri dev`, here a cargo feature)
+//   npm run dev:debug -- --features gamepad-xinput     (anything after -- goes to `tauri dev`, here a cargo feature)
 //
 //   * Debug mode is ON (the Debug tab is there from the first start; same as KEYOVERLAY_DEBUG=1)
 //   * the full browser inspector is reachable: open edge://inspect in Edge, add localhost:9222, click "inspect"

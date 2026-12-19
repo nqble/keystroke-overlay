@@ -313,8 +313,8 @@ impl Bus {
         let _ = self.tx.send(event); // Err = no listeners; fine.
     }
 
-    /// The channel every key source sends into. The controller trial sends its buttons here too (gamepad/mod.rs).
-    #[cfg(any(feature = "gamepad", all(windows, feature = "gamepad-xinput")))]
+    /// The channel every key source sends into. The controller trial sends its buttons here too (gamepad/xinput.rs).
+    #[cfg(all(windows, feature = "gamepad-xinput"))]
     pub fn event_sender(&self) -> Sender<KeyEvent> {
         self.ev_tx.clone()
     }

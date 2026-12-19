@@ -1,8 +1,8 @@
-//! Windows: the second controller trial, with no library (docs/proposals/controllers-gilrs.md, "Compared with our own
-//! code on each system"). Built only with the cargo feature `gamepad-xinput` and started only by
+//! Windows: controller buttons with no library (docs/proposals/controllers.md). Built only with the cargo feature `gamepad-xinput` and started only by
 //! KEYOVERLAY_GAMEPAD=xinput (or `xinput-cycle`), docs/DEBUGGING.md.
 //!
-//! Why: XInput can only be polled, and gilrs polls it every 10 ms forever (about 100 wakes a second, measured). Here
+//! Why: XInput can only be polled; a library that polls it every 10 ms wakes the app about 100 times a second
+//! (measured with gilrs, docs/decisions/0018-controllers-use-our-own-code.md). Here
 //! nothing polls. A message-only window asks Windows for a copy of controller input through Raw Input (usages 1/5
 //! gamepad and 1/4 joystick, `RIDEV_INPUTSINK` so it works while a game has focus, `RIDEV_DEVNOTIFY` for plug-in and
 //! unplug), the same way as `keyboard/rawinput.rs`. The Raw Input record itself is never read: it only wakes the thread,
@@ -31,10 +31,10 @@ use windows::Win32::UI::Input::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// The environment variable that starts this trial (shared with the gilrs trial, which answers to other values).
+/// The environment variable that starts this trial.
 const SWITCH: &str = "KEYOVERLAY_GAMEPAD";
 
-/// How many times `xinput-cycle` turns controllers on and off first (the gilrs trial's number, for comparison).
+/// How many times `xinput-cycle` turns controllers on and off first, to show nothing is left behind.
 const ON_OFF_CYCLES: usize = 20;
 
 /// Raw Input's "generic desktop" page and its gamepad and joystick usages (the HID usage tables).
@@ -265,7 +265,7 @@ fn read_pads() {
 
 impl State {
     /// Reads one XInput slot and returns the key events for what changed. Only the first connected slot's presses are
-    /// shown, like the gilrs trial.
+    /// shown.
     fn read_one(&mut self, pad: usize) -> Vec<KeyEvent> {
         let mut reading = PadReading::default();
         let result = unsafe { (self.get_state)(pad as u32, &mut reading) };

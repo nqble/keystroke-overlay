@@ -2,12 +2,12 @@
 //! `PadLB`, …). A layout key whose `code` is one of these lights up when that button is held, like a keyboard key.
 //!
 //! Buttons are named by their place on an Xbox-style controller (A is the bottom face button, whatever the controller
-//! prints on it), which is also how the controller library names them. `PadButton` is our own copy of that list, so this
-//! table needs no library: it is built and tested in every build, also without the `gamepad` cargo feature.
-//! gamepad/mod.rs turns the library's buttons into these.
+//! prints on it), which is also how XInput and Linux's gamepad codes name them. `PadButton` is our own copy of that list, so this
+//! table is built and tested in every build. Each system's method turns its own buttons into these
+//! (xinput_bits.rs on Windows).
 //!
 //! Sticks and triggers as moving values (`PadStickL`, the `a` message) are not here yet: the trial sends buttons only
-//! (docs/proposals/controllers-gilrs.md, work order step 3).
+//! (docs/proposals/controllers.md).
 
 /// One controller button, by its place on an Xbox-style controller.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -38,14 +38,11 @@ pub enum PadButton {
     Down,
     Left,
     Right,
-    /// Any other button (extra buttons some controllers have). Not shown. Only gilrs reports such buttons.
-    #[cfg_attr(not(feature = "gamepad"), allow(dead_code))]
-    Other,
 }
 
-/// The name the overlay gets for a button, or None for a button it doesn't show.
-pub fn button_name(button: PadButton) -> Option<&'static str> {
-    let name = match button {
+/// The name the overlay gets for a button.
+pub fn button_name(button: PadButton) -> &'static str {
+    match button {
         PadButton::South => "PadA",
         PadButton::East => "PadB",
         PadButton::West => "PadX",
@@ -63,9 +60,7 @@ pub fn button_name(button: PadButton) -> Option<&'static str> {
         PadButton::Down => "PadDown",
         PadButton::Left => "PadLeft",
         PadButton::Right => "PadRight",
-        PadButton::Other => return None,
-    };
-    Some(name)
+    }
 }
 
 #[cfg(test)]
@@ -107,7 +102,7 @@ mod tests {
 
     #[test]
     fn the_names_are_exactly_the_ones_in_the_design() {
-        let mut ours: Vec<&str> = NAMED.iter().filter_map(|button| button_name(*button)).collect();
+        let mut ours: Vec<&str> = NAMED.iter().map(|button| button_name(*button)).collect();
         let mut designed = names_in_the_design();
         ours.sort_unstable();
         designed.sort_unstable();
@@ -116,7 +111,7 @@ mod tests {
 
     #[test]
     fn each_button_has_its_own_name() {
-        let mut names: Vec<&str> = NAMED.iter().filter_map(|button| button_name(*button)).collect();
+        let mut names: Vec<&str> = NAMED.iter().map(|button| button_name(*button)).collect();
         assert_eq!(names.len(), NAMED.len(), "every named button has a name");
         names.sort_unstable();
         names.dedup();
@@ -125,15 +120,10 @@ mod tests {
 
     #[test]
     fn the_face_buttons_are_named_by_place_like_an_xbox_controller() {
-        assert_eq!(button_name(PadButton::South), Some("PadA"));
-        assert_eq!(button_name(PadButton::East), Some("PadB"));
-        assert_eq!(button_name(PadButton::West), Some("PadX"));
-        assert_eq!(button_name(PadButton::North), Some("PadY"));
-    }
-
-    #[test]
-    fn other_buttons_are_not_shown() {
-        assert_eq!(button_name(PadButton::Other), None);
+        assert_eq!(button_name(PadButton::South), "PadA");
+        assert_eq!(button_name(PadButton::East), "PadB");
+        assert_eq!(button_name(PadButton::West), "PadX");
+        assert_eq!(button_name(PadButton::North), "PadY");
     }
 
     /// Keyboard names are DOM KeyboardEvent.code names, and none of them starts with "Pad" (future-inputs.md §2), so a
@@ -141,7 +131,7 @@ mod tests {
     #[test]
     fn no_name_can_be_mistaken_for_a_keyboard_key() {
         for button in NAMED {
-            assert!(button_name(button).unwrap().starts_with("Pad"));
+            assert!(button_name(button).starts_with("Pad"));
         }
         for virtual_key in 0..=u8::MAX {
             for scan_code in 0..=u8::MAX {

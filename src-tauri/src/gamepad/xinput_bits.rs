@@ -3,15 +3,15 @@
 //!
 //! XInput hands back a 16-bit button word and the two triggers as 0 to 255. The trial keeps, for each controller, the
 //! buttons pressed at the last reading as one bit set (`Pressed`): XInput's own button bits, plus two bits of ours for
-//! the triggers, which count as pressed from half way and as released below 0.4, like the gilrs trial.
+//! the triggers (future-inputs.md §3).
 
 use super::names::PadButton;
 
 /// XInput serves at most four controllers (XUSER_MAX_COUNT in XInput.h).
 pub const MAX_PADS: usize = 4;
 
-/// A trigger counts as pressed from half way of 255 and as released below 0.4 of it (gamepad/mod.rs uses the same
-/// fractions for gilrs: TRIGGER_PRESSED and TRIGGER_RELEASED).
+/// A trigger counts as pressed from half way of 255 and as released below 0.4 of it, so a trigger resting near half way
+/// doesn't flicker.
 const TRIGGER_PRESSED: u8 = 128;
 const TRIGGER_RELEASED: u8 = 102;
 
