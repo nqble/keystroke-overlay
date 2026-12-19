@@ -149,6 +149,10 @@ const wasd = [
 // The drawn mouse (ui/overlay/devices/mouse.svg, a 100 x 160 picture) to the right of the WASD block, as tall as it.
 const mouseBlock = { code: 'Mouse', label: '', device: 'mouse', x: 6.25, y: 0, w: 1.875, h: 3 };
 
+// The drawn controller (ui/overlay/devices/controller.svg, 200 by 140, so 5 by 3.5 keys keeps its shape): its parts
+// light with the controller's button names (docs/proposals/controllers.md).
+const controllerBlock = { code: 'Controller', label: '', device: 'controller', x: 0, y: 0, w: 5, h: 3.5 };
+
 // ---- the compact layouts (the Layout tab's "Other layouts"): the main block without the F row, moved to the top
 const moveBy = (keys, dx, dy) => keys.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy }));
 const only = (keys, keep) => keys.filter((k) => keep(k));
@@ -267,6 +271,7 @@ const out = {
   tkl: { name: 'Tenkeyless (TKL)', keys: mainBlock() },
   wasd: { name: 'WASD gameplay', keys: wasd },
   'wasd-mouse': { name: 'WASD + mouse', keys: [...wasd, mouseBlock] },
+  controller: { name: 'Controller', keys: [controllerBlock] },
   gameplay: { name: 'Gameplay (left hand)', keys: gameplay },
   96: { id: 'compact-96', name: '96%', keys: ninetySix() },
   75: { id: 'compact-75', name: '75%', keys: seventyFive() },

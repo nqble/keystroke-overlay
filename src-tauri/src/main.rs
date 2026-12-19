@@ -10,6 +10,7 @@ mod crash;
 mod debug;
 mod device_keys;
 mod downgrade;
+mod gamepad;
 mod grid;
 mod hotkeys;
 mod input_kinds;
@@ -75,6 +76,7 @@ fn main() {
             commands::keyboard_access::restart_app,
             commands::settings::set_input_method,
             commands::settings::set_mouse_input,
+            commands::settings::set_gamepad_input,
             commands::settings::set_secure_link,
             commands::settings::regenerate_link_key,
             commands::assets::list_fonts,
@@ -247,6 +249,13 @@ fn make_shared(cfg: serde_json::Value, paths: Paths, method: keyboard::Method) -
         match shared.bus.set_mouse(true) {
             Ok(()) => debug::log("mouse input on"),
             Err(e) => debug::log(format!("mouse input could not start: {e}")),
+        }
+    }
+    // One game controller's buttons, likewise only when turned on.
+    if shared.settings.read().unwrap()["inputs"]["gamepad"]["enabled"] == true {
+        match shared.bus.set_gamepad(true) {
+            Ok(()) => debug::log("controller input on"),
+            Err(e) => debug::log(format!("controller input could not start: {e}")),
         }
     }
     shared

@@ -55,13 +55,21 @@ the mouse moves; on macOS its event tap is asked only for button presses and rel
 stays in memory, like keys, and Pause drops them too. While the mouse is off, nothing runs and nothing is registered.
 The check in `tools/check-privacy.mjs` fails the build if the code ever asks for the pointer's position or movement.
 
+On Windows the app can also show one **game controller** (off by default). With it on, the app also sees **which
+controller button is pressed or released** (a trigger counts as a button from half way), in any program, and nothing
+else: never the controller's name, serial number or battery, and nothing is ever sent to the controller (no rumble).
+Raw Input only wakes the app when a controller sends something; the app never reads that record itself, it then asks
+XInput which buttons are down. Which buttons are held right now stays in memory, like keys, and Pause drops them too.
+While the controller is off, nothing runs and nothing is registered. On macOS and Linux the switch says it isn't
+available yet.
+
 Use **Pause overlay** (tray menu) whenever you are about to type something private on stream. While paused, the app
 forwards nothing at all.
 
 ## Where keystrokes go
 
 ```
-keyboard (and mouse buttons and wheel, if you turn that on)  ->  hook / Raw Input (Windows), XInput2 or the input devices (Linux), event tap (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
+keyboard (and mouse buttons and wheel, and controller buttons, if you turn them on)  ->  hook / Raw Input and XInput (Windows), XInput2 or the input devices (Linux), event tap (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
 ```
 
 Every step happens on your PC, in memory. When the key is released the event is gone. There is no step that writes
@@ -186,7 +194,7 @@ which is why these ways to check matter.
    - servers: `grep -rnE "bind\(|TcpListener" src-tauri/src` → only `server.rs`, bound to `127.0.0.1`
    - disk writes: `grep -rnE "fs::write|fs::copy|File::create|OpenOptions" src-tauri/src` → only settings, presets, fonts, layouts, files you export (to a place you pick), the crash note and the downgrade copy (`crash.rs`, `downgrade.rs`), and the Debug self-test's tiny
      `.write-test` file (two bytes), created and deleted at once (the unit tests in `settings/tests.rs` also match:
-     they write to scratch folders), never the keyboard, mouse or server code
+     they write to scratch folders), never the keyboard, mouse, controller or server code
    - logging: `grep -rnE "println!|eprintln!|dbg!|log::" src-tauri/src` → nothing
    - the pointer: `grep -rnE "GetCursorPos|MSLLHOOKSTRUCT|WH_MOUSE_LL|lLastX|lLastY|CGEventGetLocation|XI_RawMotion|root_x|event_x" src-tauri/src` → nothing (the mouse input reads buttons and the wheel only, `src-tauri/src/mouse/`)
 2. **Watch its sockets.** With the app running, `netstat -ano | findstr <its process id>` on Windows (the process id is in

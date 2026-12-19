@@ -83,6 +83,56 @@ the steps.
 
 3. Add a check to `tests/e2e/suites/debug.mjs` and run `npm run test:e2e -- --suite debug`.
 
+## Trying controller input
+
+Controller buttons on Windows, read with our own code ([the plan](proposals/controllers.md)): Raw Input wakes the app
+only when a controller sends something or is plugged in or out, then it reads the four XInput slots once, so nothing
+polls. Buttons light the keys named `PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger
+counts as pressed past half way. It uses XInputGetStateEx when Windows has it, to see the Home button; the event log
+says which reader it uses. Xbox-style controllers only; Linux and macOS answer "not available on this system yet".
+
+Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs. Until the settings window
+has its switch, turn it on from the debugging connection: `window.__TAURI__.core.invoke("set_gamepad_input", { enabled:
+true })` (it saves the setting only when the capture started). `get_state` says whether it runs (`gamepadRunning`).
+Buttons are handled like keys (memory only, sent only to the local overlay), and the event log says when a slot
+connects or disconnects, never a button or a controller's name.
+
+**See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, save this as
+`controller.json` and add it with Layout tab → Import:
+
+```json
+{
+  "id": "controller-trial",
+  "name": "Controller trial",
+  "keys": [
+    { "code": "PadLT", "label": "LT", "x": 0, "y": 0, "w": 2 },
+    { "code": "PadRT", "label": "RT", "x": 9, "y": 0, "w": 2 },
+    { "code": "PadLB", "label": "LB", "x": 0, "y": 1, "w": 2 },
+    { "code": "PadRB", "label": "RB", "x": 9, "y": 1, "w": 2 },
+    { "code": "PadBack", "label": "Back", "x": 4, "y": 2.5 },
+    { "code": "PadHome", "label": "Home", "x": 5, "y": 2 },
+    { "code": "PadStart", "label": "Start", "x": 6, "y": 2.5 },
+    { "code": "PadY", "label": "Y", "x": 9, "y": 2 },
+    { "code": "PadX", "label": "X", "x": 8, "y": 3 },
+    { "code": "PadB", "label": "B", "x": 10, "y": 3 },
+    { "code": "PadA", "label": "A", "x": 9, "y": 4 },
+    { "code": "PadLS", "label": "LS", "x": 0.5, "y": 3, "w": 2 },
+    { "code": "PadUp", "label": "↑", "x": 3, "y": 4.5 },
+    { "code": "PadLeft", "label": "←", "x": 2, "y": 5.5 },
+    { "code": "PadRight", "label": "→", "x": 4, "y": 5.5 },
+    { "code": "PadDown", "label": "↓", "x": 3, "y": 6.5 },
+    { "code": "PadRS", "label": "RS", "x": 6, "y": 5.5, "w": 2 }
+  ]
+}
+```
+
+**What to measure,** settings window closed, against a run with the input off: with a controller connected and
+untouched, no thread waking more than about once a second (Process Explorer, or the
+`\Thread(keyoverlay*)\Context Switches/sec` counter); the thread count the same after turning it off and on 20 times;
+every button, Home included, lighting the layout; the buttons still arriving with a full-screen game in front. If no
+button arrives at all, the controller has no Raw Input (HID) side on that PC: say which controller. Results go in
+[the plan](proposals/controllers.md).
+
 ## Other things that speed up development
 
 - `npm test` runs the Rust unit tests, the UI unit tests, the privacy check and the every-system check (about a minute).

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CONTROLLER_SEND,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -201,5 +202,21 @@ test('the movement codes are caught but not the wheel codes next to them', () =>
   }
   for (const line of ['REL_WHEEL', 'REL_HWHEEL', 'REL_WHEEL_HI_RES', 'REL_XYZ', 'ABS_XTRA', 'BTN_LEFT']) {
     assert.doesNotMatch(line, MOUSE_MOVEMENT_CODES, line);
+  }
+});
+
+test('sending anything to a game controller is caught, and reading one is not', () => {
+  for (const line of [
+    'XInputSetState(0, &mut vibration);',
+    'let mut rumble = XINPUT_VIBRATION::default();',
+    'ioctl(fd, EVIOCSFF, &effect);',
+  ]) {
+    assert.match(line, CONTROLLER_SEND, line);
+  }
+  for (const line of [
+    'let result = unsafe { (self.get_state)(pad as u32, &mut reading) };',
+    'GetProcAddress(library, s!("XInputGetState"))',
+  ]) {
+    assert.doesNotMatch(line, CONTROLLER_SEND, line);
   }
 });

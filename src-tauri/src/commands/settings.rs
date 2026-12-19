@@ -19,6 +19,8 @@ pub fn get_state(st: State<AppState>) -> Value {
         "paused": st.shared.bus.paused.load(Ordering::Relaxed),
         // Is the mouse capture running? It can be off while the setting is on, when it could not start.
         "mouseRunning": st.shared.bus.mouse_running(),
+        // The same for the controller capture.
+        "gamepadRunning": st.shared.bus.gamepad_running(),
         "overlays": *st.shared.overlays.borrow(),
         "whatsNew": st.whats_new.load(Ordering::Relaxed),
         "firstRun": st.first_run.load(Ordering::Relaxed),
@@ -171,6 +173,25 @@ pub fn set_mouse_input(app: AppHandle, st: State<AppState>, enabled: bool) -> Re
     {
         let mut current_settings = st.shared.settings.write().unwrap();
         current_settings["inputs"]["mouse"]["enabled"] = json!(enabled);
+        let _ = settings::save(&st.shared.paths.settings(), &current_settings);
+    }
+    crate::state::announce(&app);
+    crate::state::sync_tray(&app);
+    Ok(())
+}
+
+/// Turn one game controller's buttons on or off (gamepad/mod.rs, docs/proposals/controllers.md), like `set_mouse_input`:
+/// saved only once the capture started, so a system without a method keeps it off and the window shows why.
+#[tauri::command]
+pub fn set_gamepad_input(app: AppHandle, st: State<AppState>, enabled: bool) -> Result<(), String> {
+    st.shared.bus.set_gamepad(enabled).map_err(|e| {
+        crate::debug::log(format!("controller input could not start: {e}"));
+        e
+    })?;
+    crate::debug::log(format!("controller input {}", if enabled { "on" } else { "off" }));
+    {
+        let mut current_settings = st.shared.settings.write().unwrap();
+        current_settings["inputs"]["gamepad"]["enabled"] = json!(enabled);
         let _ = settings::save(&st.shared.paths.settings(), &current_settings);
     }
     crate::state::announce(&app);
