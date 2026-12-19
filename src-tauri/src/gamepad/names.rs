@@ -38,7 +38,8 @@ pub enum PadButton {
     Down,
     Left,
     Right,
-    /// Any other button (extra buttons some controllers have). Not shown.
+    /// Any other button (extra buttons some controllers have). Not shown. Only gilrs reports such buttons.
+    #[cfg_attr(not(feature = "gamepad"), allow(dead_code))]
     Other,
 }
 

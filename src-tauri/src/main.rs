@@ -173,7 +173,9 @@ fn start_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let shared = make_shared(cfg, paths, method);
     #[cfg(feature = "gamepad")]
-    gamepad::start_trial_if_asked(shared.bus.event_sender()); // only in a build with the trial (docs/DEBUGGING.md)
+    gamepad::start_trial_if_asked(shared.bus.event_sender());
+    #[cfg(all(windows, feature = "gamepad-xinput"))]
+    gamepad::xinput::start_trial_if_asked(shared.bus.event_sender()); // only in a build with the trial (docs/DEBUGGING.md)
     let (srv, err) = match server::start(shared.clone(), port) {
         Ok(handle) => (Some(handle), None),
         Err(e) => (None, Some(e)),

@@ -1,0 +1,118 @@
+//! Which XInput buttons changed between two readings: the plain logic of the XInput trial (gamepad/xinput.rs), with no
+//! Windows call in it, so it is built and tested in every build.
+//!
+//! XInput hands back a 16-bit button word and the two triggers as 0 to 255. The trial keeps, for each controller, the
+//! buttons pressed at the last reading as one bit set (`Pressed`): XInput's own button bits, plus two bits of ours for
+//! the triggers, which count as pressed from half way and as released below 0.4, like the gilrs trial.
+
+use super::names::PadButton;
+
+/// XInput serves at most four controllers (XUSER_MAX_COUNT in XInput.h).
+pub const MAX_PADS: usize = 4;
+
+/// A trigger counts as pressed from half way of 255 and as released below 0.4 of it (gamepad/mod.rs uses the same
+/// fractions for gilrs: TRIGGER_PRESSED and TRIGGER_RELEASED).
+const TRIGGER_PRESSED: u8 = 128;
+const TRIGGER_RELEASED: u8 = 102;
+
+/// The buttons down at one reading: XInput's button bits as they are, plus TRIGGER_BITS.
+pub type Pressed = u32;
+
+const LEFT_TRIGGER_BIT: Pressed = 1 << 16;
+const RIGHT_TRIGGER_BIT: Pressed = 1 << 17;
+
+/// Each bit and its button. The XInput values are from XInput.h; Home (0x0400) is set only by the undocumented
+/// XInputGetStateEx, which xinput.rs uses when Windows has it.
+const BUTTON_BITS: [(Pressed, PadButton); 17] = [
+    (0x0001, PadButton::Up),
+    (0x0002, PadButton::Down),
+    (0x0004, PadButton::Left),
+    (0x0008, PadButton::Right),
+    (0x0010, PadButton::Start),
+    (0x0020, PadButton::Back),
+    (0x0040, PadButton::LeftStick),
+    (0x0080, PadButton::RightStick),
+    (0x0100, PadButton::LeftBumper),
+    (0x0200, PadButton::RightBumper),
+    (0x0400, PadButton::Home),
+    (0x1000, PadButton::South),
+    (0x2000, PadButton::East),
+    (0x4000, PadButton::West),
+    (0x8000, PadButton::North),
+    (LEFT_TRIGGER_BIT, PadButton::LeftTrigger),
+    (RIGHT_TRIGGER_BIT, PadButton::RightTrigger),
+];
+
+/// The buttons down now, from XInput's reading and what was down `before` (the triggers need it to not flicker).
+pub fn pressed(buttons: u16, left_trigger: u8, right_trigger: u8, before: Pressed) -> Pressed {
+    let mut now = Pressed::from(buttons);
+    if trigger_down(left_trigger, before & LEFT_TRIGGER_BIT != 0) {
+        now |= LEFT_TRIGGER_BIT;
+    }
+    if trigger_down(right_trigger, before & RIGHT_TRIGGER_BIT != 0) {
+        now |= RIGHT_TRIGGER_BIT;
+    }
+    now
+}
+
+fn trigger_down(value: u8, was_down: bool) -> bool {
+    let threshold = if was_down { TRIGGER_RELEASED } else { TRIGGER_PRESSED };
+    value >= threshold
+}
+
+/// The buttons that changed, each with whether it is now down. Bits with no button (XInput's unused ones) are ignored.
+pub fn changes(before: Pressed, now: Pressed) -> Vec<(PadButton, bool)> {
+    let changed = before ^ now;
+    let mut list = Vec::new();
+    for (bit, button) in BUTTON_BITS {
+        if changed & bit != 0 {
+            list.push((button, now & bit != 0));
+        }
+    }
+    list
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: u16 = 0x1000;
+    const LB: u16 = 0x0100;
+    const HOME: u16 = 0x0400;
+
+    #[test]
+    fn a_press_and_a_release_are_seen() {
+        let down = pressed(A, 0, 0, 0);
+        assert_eq!(changes(0, down), vec![(PadButton::South, true)]);
+        let up = pressed(0, 0, 0, down);
+        assert_eq!(changes(down, up), vec![(PadButton::South, false)]);
+    }
+
+    #[test]
+    fn nothing_changed_means_no_events() {
+        let down = pressed(A | LB, 0, 0, 0);
+        assert!(changes(down, pressed(A | LB, 0, 0, down)).is_empty());
+    }
+
+    #[test]
+    fn home_is_named_when_the_ex_reading_has_it() {
+        assert_eq!(changes(0, pressed(HOME, 0, 0, 0)), vec![(PadButton::Home, true)]);
+    }
+
+    #[test]
+    fn a_trigger_presses_at_half_way_and_lets_go_below_four_tenths() {
+        assert_eq!(pressed(0, 127, 0, 0), 0, "just under half way is not pressed");
+        let down = pressed(0, 128, 0, 0);
+        assert_eq!(changes(0, down), vec![(PadButton::LeftTrigger, true)]);
+        assert_eq!(pressed(0, 110, 0, down), down, "resting between the two stays pressed");
+        assert_eq!(
+            changes(down, pressed(0, 101, 0, down)),
+            vec![(PadButton::LeftTrigger, false)]
+        );
+    }
+
+    #[test]
+    fn unused_xinput_bits_are_ignored() {
+        assert!(changes(0, pressed(0x0800, 0, 0, 0)).is_empty());
+    }
+}

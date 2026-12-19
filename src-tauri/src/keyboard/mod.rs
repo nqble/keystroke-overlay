@@ -314,7 +314,7 @@ impl Bus {
     }
 
     /// The channel every key source sends into. The controller trial sends its buttons here too (gamepad/mod.rs).
-    #[cfg(feature = "gamepad")]
+    #[cfg(any(feature = "gamepad", all(windows, feature = "gamepad-xinput")))]
     pub fn event_sender(&self) -> Sender<KeyEvent> {
         self.ev_tx.clone()
     }

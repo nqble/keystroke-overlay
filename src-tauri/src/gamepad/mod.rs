@@ -1,7 +1,8 @@
 //! Game controllers (docs/design/future-inputs.md). For now a trial, step 1 of docs/proposals/controllers-gilrs.md, to
 //! measure the gilrs library before the maintainer decides on it as a dependency.
 //!
-//! Only `names.rs` (the name table) and `held.rs` (which buttons are held) are in every build. Everything else here is built only with the cargo feature
+//! Only `names.rs` (the name table), `held.rs` (which buttons are held) and `xinput_bits.rs` are in every build. A second
+//! trial with no library, Windows only, is `xinput.rs` (cargo feature `gamepad-xinput`, KEYOVERLAY_GAMEPAD=xinput). Everything else here is built only with the cargo feature
 //! `gamepad` (off by default, so the shipped app has none of it) and runs only when KEYOVERLAY_GAMEPAD is set at launch
 //! (docs/DEBUGGING.md, "Trying the controller trial"). This is the only file that uses gilrs.
 //!
@@ -40,11 +41,23 @@ pub fn is_controller_name(code: &str) -> bool {
 /// Every controller name starts with this (names.rs)
 const CONTROLLER_PREFIX: &str = "Pad";
 
-// Plain logic, built in every build so their tests always run; only the trial below uses them so far.
-#[cfg_attr(not(feature = "gamepad"), allow(dead_code))]
+// Plain logic, built in every build so their tests always run; only the trials use them so far.
+#[cfg_attr(
+    not(any(feature = "gamepad", all(windows, feature = "gamepad-xinput"))),
+    allow(dead_code)
+)]
 mod held;
-#[cfg_attr(not(feature = "gamepad"), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "gamepad", all(windows, feature = "gamepad-xinput"))),
+    allow(dead_code)
+)]
 mod names;
+#[cfg_attr(not(all(windows, feature = "gamepad-xinput")), allow(dead_code))]
+mod xinput_bits;
+
+/// The second trial, Windows only, with no library: Raw Input wakes it, then it reads XInput (xinput.rs).
+#[cfg(all(windows, feature = "gamepad-xinput"))]
+pub mod xinput;
 
 #[cfg(feature = "gamepad")]
 use {
