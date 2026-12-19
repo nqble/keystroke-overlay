@@ -42,6 +42,7 @@ keystroke-overlay/
 │       │   └── macos_labels.rs macOS: what each typing key prints on the user's keyboard (key labels for other languages)
 │       ├── linux_poll.rs   Linux: what both device readers (keyboard and mouse) share: the device folder, opening read-only, poll() with a wake pipe
 │       ├── mouse/          mouse buttons and wheel (plan: docs/proposals/mouse-input.md); off by default (inputs.mouse.enabled); the Windows, Linux and macOS methods work
+│       ├── gamepad/        controller trial (gilrs), built only with the cargo feature `gamepad`, started by KEYOVERLAY_GAMEPAD (docs/proposals/controllers-gilrs.md, docs/DEBUGGING.md)
 │       │   ├── names.rs      every system's button and wheel codes -> our names (Windows, X11, evdev, macOS; tested everywhere)
 │       │   ├── wheel.rs      wheel turns -> whole notches, and one press per direction per MIN_TAP_MS (tested everywhere)
 │       │   ├── rawinput.rs   the Windows method: Raw Input (started by Bus::set_mouse, the command set_mouse_input)
@@ -223,7 +224,7 @@ rule (`x.Y.0` = Stable, `x.y.Z` = Latest) and the one-click GitHub release workf
 ## Guard rails
 
 `npm run check:privacy` (also in CI) fails the build if network code appears outside `commands/updates.rs`, a server binds
-anything but `127.0.0.1`, the keyboard, mouse or server code writes files, anything asks for the mouse pointer's position or movement, anything logs or prints, or the UI calls an external address.
+anything but `127.0.0.1`, the keyboard, mouse, controller or server code writes files, anything asks for the mouse pointer's position or movement, the controller library is used outside `gamepad/mod.rs` or with force feedback, anything logs or prints, or the UI calls an external address.
 Its patterns live in `tools/privacy-patterns.mjs` with their own tests; it is a line-by-line tripwire, not a proof.
 `npm test` runs it together with the every-system check (tools/check-systems.mjs), the Rust unit tests and the JS unit tests in `tests/ui/` (settings migration/validation, key naming and tracking, Raw Input decoding,
 update URLs, release notes). `npm run test:e2e` builds a throwaway copy of the app and drives it for real (settings window, injected
