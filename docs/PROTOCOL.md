@@ -64,7 +64,8 @@ don't know.
 ### Behavior you can rely on
 - **Repeats are filtered.** Holding a key sends one `d`, not a stream of them.
 - **No stuck keys.** If a release is missed, the app corrects itself; a `snap` is the ground truth.
-- **While paused,** key events are not sent and a `snap` has an empty `down` list.
+- **While paused,** key, stick and trigger events are not sent and a `snap` has empty `down` and `analog` lists. On
+  Resume, the sticks and triggers that are not at rest are sent as `a` messages; keys held across the pause are not.
 - **Nothing is stored.** The server keeps only which keys are down right now ([decision 0005](decisions/0005-keystrokes-live-in-memory-only.md)).
 - A client should ignore message types and fields it does not know, so additive changes never break it.
 

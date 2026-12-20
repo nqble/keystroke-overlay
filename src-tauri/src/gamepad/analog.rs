@@ -73,7 +73,7 @@ impl AnalogEvent {
         AnalogEvent { control, x: 0, y: 0 }
     }
 
-    fn is_centered(&self) -> bool {
+    pub fn is_centered(&self) -> bool {
         self.x == 0 && self.y == 0
     }
 
