@@ -40,6 +40,35 @@ evdev = { version = "0.13", default-features = false }
 [target.'cfg(target_os = "macos")'.dependencies]
 core-graphics = "0.25"
 core-foundation = "0.10"
+# Controller buttons, sticks and triggers (gamepad/macos.rs, docs/proposals/controllers.md): Apple's GameController
+# framework calls the app when a controller changes, so nothing polls, and it names the buttons by place for Xbox,
+# PlayStation, Switch and MFi controllers alike. The one crate added for it, chosen by the maintainer (2026-12-20). Only
+# the parts that read buttons, sticks and triggers are switched on: no battery, motion, light or haptics code is built.
+objc2-game-controller = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "dispatch2",
+  "GCController",
+  "GCControllerAxisInput",
+  "GCControllerButtonInput",
+  "GCControllerDirectionPad",
+  "GCControllerElement",
+  "GCDevice",
+  "GCExtendedGamepad",
+  "GCPhysicalInputProfile",
+] }
+# The Objective-C runtime, blocks, notifications and dispatch queues GameController is used through. All four are
+# already built into the app by the window library (the same versions as in Cargo.lock); listed here for direct access.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "NSNotification",
+  "NSOperation",
+  "NSString",
+] }
+block2 = "0.6"
+dispatch2 = "0.3"
 
 # Windows only: keyboard capture (keyboard/hook.rs, keyboard/rawinput.rs) and a few calls in platform.rs. On other systems
 # the app still builds and runs, without keyboard capture (docs/CROSS-PLATFORM.md).
