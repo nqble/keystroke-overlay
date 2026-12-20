@@ -416,10 +416,12 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
     let mut analog = st.shared.bus.analog_tx.subscribe();
     let mut cfg = st.shared.cfg_tx.subscribe();
     let mut shutdown = st.sd.clone();
+    let mut pause = PauseWatch::new(st.shared.bus.paused.load(Ordering::Relaxed));
     if sock.send(snapshot(&st)).await.is_err() {
         return;
     }
     loop {
+        let mut resumed = false;
         let msg = tokio::select! {
             key_result = keys.recv() => match key_result {
                 Ok(_) if st.shared.bus.paused.load(Ordering::Relaxed) => continue,
@@ -433,10 +435,14 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
                 Err(broadcast::error::RecvError::Lagged(_)) => snapshot(&st), // resync to the latest values
                 Err(_) => break,
             },
-            cfg_result = cfg.recv() => match cfg_result {
-                Ok(kind) => cfg_msg(&st, kind),
-                Err(broadcast::error::RecvError::Lagged(_)) => cfg_msg(&st, "cfg"),
-                Err(_) => break,
+            cfg_result = cfg.recv() => {
+                let kind = match cfg_result {
+                    Ok(kind) => kind,
+                    Err(broadcast::error::RecvError::Lagged(_)) => "cfg",
+                    Err(_) => break,
+                };
+                resumed = pause.just_resumed(st.shared.bus.paused.load(Ordering::Relaxed));
+                cfg_msg(&st, kind)
             },
             incoming = sock.recv() => match incoming { Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break, _ => continue },
             _ = shutdown.changed() => break,
@@ -444,6 +450,30 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
         if sock.send(msg).await.is_err() {
             break;
         }
+        // After the notice that says "resumed", on this same socket so the page has already left its paused state:
+        // the sticks and triggers held still across the pause (see `Bus::set_paused`).
+        if resumed && sock.send(snapshot(&st)).await.is_err() {
+            break;
+        }
+    }
+}
+
+/// Notices when an overlay is told the pause ended. A value sent on the stick stream could reach the page before the
+/// `cfg` message that ends its pause, and the page would drop it, so a resume is followed by a `snap` instead.
+struct PauseWatch {
+    was_paused: bool,
+}
+
+impl PauseWatch {
+    fn new(paused: bool) -> PauseWatch {
+        PauseWatch { was_paused: paused }
+    }
+
+    /// Call with the pause state each `cfg` message tells the page: true when it ends a pause.
+    fn just_resumed(&mut self, paused: bool) -> bool {
+        let resumed = self.was_paused && !paused;
+        self.was_paused = paused;
+        resumed
     }
 }
 
@@ -461,6 +491,20 @@ mod tests {
         let _client = tokio::net::TcpSocket::new_v4().unwrap().connect(address).await.unwrap();
         let (connection, _) = listener.accept().await;
         assert!(connection.nodelay().unwrap());
+    }
+
+    #[test]
+    fn only_the_notice_that_ends_a_pause_is_followed_by_a_snapshot() {
+        let mut pause = PauseWatch::new(false);
+        assert!(!pause.just_resumed(false), "a settings change while running");
+        assert!(!pause.just_resumed(true), "pausing");
+        assert!(!pause.just_resumed(true), "a settings change while paused");
+        assert!(pause.just_resumed(false), "resuming");
+        assert!(!pause.just_resumed(false), "the next settings change");
+        assert!(
+            PauseWatch::new(true).just_resumed(false),
+            "connected while paused, then resumed"
+        );
     }
 
     #[test]
