@@ -3,7 +3,8 @@
 //   * listens on anything but 127.0.0.1, or listens outside server.rs
 //   * writes files from the keyboard hook, the mouse or controller capture, or the overlay server
 //   * asks where the mouse pointer is or how it moves (the mouse input reads buttons and the wheel only)
-//   * sends anything to a game controller (rumble): the controller input only reads buttons
+//   * sends anything to a game controller (rumble, lights, haptics), or reads more of one than its buttons, sticks and
+//     triggers (its name, battery or motion), or builds those parts of the macOS controller crate at all
 //   * does more than listen on macOS: a key-event tap that is not listen-only, or injected key events
 //   * does more than read the input devices on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
 //   * logs/prints anything (a log line is how keystrokes usually leak)
@@ -14,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  CONTROLLER_DETAILS,
   CONTROLLER_SEND,
   LINUX_ACTIVE,
   LINUX_DEVICES,
@@ -73,6 +75,9 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
     bad(file, n, 'Linux key capture must only read the keyboards: no grab, virtual device or sent events'),
   );
   scan(file, text, CONTROLLER_SEND, (n) => bad(file, n, 'nothing may be sent to a game controller (rumble)'));
+  scan(file, text, CONTROLLER_DETAILS, (n) =>
+    bad(file, n, "a game controller's name, battery or motion must never be read: buttons, sticks and triggers only"),
+  );
   scan(file, text, POINTER_POSITION, (n) =>
     bad(
       file,
@@ -93,6 +98,27 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
     if (!allowed.includes(file)) bad(file, n, 'input devices read outside the linux_devices.rs files');
   });
   scan(file, text, LOG, (n) => bad(file, n, 'logging/printing is not allowed (keystrokes could leak)'));
+}
+
+// ------------------------------------------------------------------ the macOS controller crate
+// objc2-game-controller builds only the parts its features name. The ones that read a controller's battery or motion or
+// drive its lights and haptics stay off, so that code isn't even in the app (and default features would bring them in).
+const CARGO_TOML = 'src-tauri/Cargo.toml';
+const CONTROLLER_PARTS_NEVER_BUILT = ['GCDeviceBattery', 'GCDeviceHaptics', 'GCDeviceLight', 'GCMotion', 'GCColor'];
+const cargoText = readFileSync(CARGO_TOML, 'utf8');
+const gameControllerEntry = cargoText.match(/^objc2-game-controller\s*=\s*\{[^}]*\}/m);
+if (gameControllerEntry) {
+  const entryLine = cargoText.slice(0, gameControllerEntry.index).split('\n').length;
+  if (!/default-features\s*=\s*false/.test(gameControllerEntry[0]))
+    bad(CARGO_TOML, entryLine, 'objc2-game-controller needs default-features = false');
+  for (const part of CONTROLLER_PARTS_NEVER_BUILT) {
+    if (gameControllerEntry[0].includes(`"${part}"`))
+      bad(
+        CARGO_TOML,
+        entryLine,
+        `objc2-game-controller must not build ${part} (a controller's battery, motion, light or haptics)`,
+      );
+  }
 }
 
 // ------------------------------------------------------------------ front end
@@ -187,5 +213,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, nothing sent to a controller, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
+  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, nothing sent to a controller and nothing read of one but its controls, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
 );
