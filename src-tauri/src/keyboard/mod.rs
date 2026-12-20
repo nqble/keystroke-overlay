@@ -323,7 +323,7 @@ impl Bus {
 
     /// Pass one stick or trigger value on to the overlays (under the `held` lock, like `forward`). While paused it is
     /// only remembered, not sent: a reader sends a value only when it changes, so a stick held still across Resume
-    /// would otherwise stay drawn at rest until it moved (`set_paused` sends the remembered values on Resume).
+    /// would otherwise stay drawn at rest until it moved (the server sends a `snap` after the resume notice).
     fn forward_analog(&self, event: AnalogEvent) {
         let _held = self.held.lock().unwrap();
         crate::gamepad::analog::remember(&mut self.analog_last.lock().unwrap(), event);
@@ -343,19 +343,13 @@ impl Bus {
         self.keys_seen.load(Ordering::Relaxed)
     }
 
-    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key; resuming sends
-    /// the sticks and triggers that are not at rest, since their readers won't send them again until they move.
+    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key, but not where the
+    /// sticks and triggers are: the server sends those in a `snap` right after telling the overlays they resumed.
     pub fn set_paused(&self, paused: bool) {
         let mut held = self.held.lock().unwrap();
         self.paused.store(paused, Ordering::Relaxed);
         if paused {
             held.clear();
-            return;
-        }
-        for event in self.analog_last.lock().unwrap().iter() {
-            if !event.is_centered() {
-                let _ = self.analog_tx.send(*event); // Err = no listeners; fine.
-            }
         }
     }
 
@@ -698,7 +692,7 @@ mod tests {
 
     #[test]
     fn stick_values_reach_the_overlays_and_pausing_holds_them_back() {
-        use crate::gamepad::analog::{AnalogState, Control, Reading};
+        use crate::gamepad::analog::{not_at_rest, AnalogState, Control, Reading};
         let bus = test_bus();
         let mut overlay = bus.analog_tx.subscribe();
         let mut state = AnalogState::default();
@@ -716,27 +710,22 @@ mod tests {
         assert!(overlay.try_recv().is_err(), "nothing passes while paused");
         bus.set_paused(false);
         assert_eq!(
-            overlay.try_recv().unwrap(),
-            moved,
-            "Resume sends where the stick is now, though it hasn't moved since"
+            not_at_rest(&bus.analog_last.lock().unwrap()),
+            [moved.to_json()],
+            "the snapshot after Resume shows where the stick is now, though it hasn't moved since"
         );
     }
 
     #[test]
-    fn resuming_sends_nothing_for_controls_at_rest() {
-        use crate::gamepad::analog::{AnalogState, Control, Reading};
+    fn a_control_let_go_while_paused_is_at_rest_after_resume() {
+        use crate::gamepad::analog::{not_at_rest, AnalogState, Control, Reading};
         let bus = test_bus();
-        let mut overlay = bus.analog_tx.subscribe();
         let mut state = AnalogState::default();
         bus.forward_analog(state.apply(Reading::Trigger(Control::RightTrigger, 1.0)).unwrap());
         bus.set_paused(true);
         bus.forward_analog(state.apply(Reading::Trigger(Control::RightTrigger, 0.0)).unwrap());
-        let _ = overlay.try_recv();
         bus.set_paused(false);
-        assert!(
-            overlay.try_recv().is_err(),
-            "a released trigger is already drawn at rest"
-        );
+        assert!(not_at_rest(&bus.analog_last.lock().unwrap()).is_empty());
     }
 
     #[test]
