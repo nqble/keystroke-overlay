@@ -6,7 +6,7 @@
 //! the triggers (future-inputs.md §3).
 
 use super::analog::{Control, Reading};
-use super::names::PadButton;
+use super::names::{PadButton, TRIGGER_PRESSED_PERCENT, TRIGGER_RELEASED_PERCENT};
 
 /// XInput serves at most four controllers (XUSER_MAX_COUNT in XInput.h).
 pub const MAX_PADS: usize = 4;
@@ -28,10 +28,13 @@ pub fn slots_to_read(pads: &[Option<Pressed>; MAX_PADS], check_empty: bool) -> V
     slots
 }
 
-/// A trigger counts as pressed from half way of 255 and as released below 0.4 of it, so a trigger resting near half way
-/// doesn't flicker.
-const TRIGGER_PRESSED: u8 = 128;
-const TRIGGER_RELEASED: u8 = 102;
+/// A trigger counts as pressed from half way of 255 and as released below 0.4 of it (names.rs), rounded up: 128 and 102.
+const TRIGGER_PRESSED: u8 = percent_of_full_trigger(TRIGGER_PRESSED_PERCENT);
+const TRIGGER_RELEASED: u8 = percent_of_full_trigger(TRIGGER_RELEASED_PERCENT);
+
+const fn percent_of_full_trigger(percent: u64) -> u8 {
+    (u8::MAX as u64 * percent).div_ceil(100) as u8
+}
 
 /// The buttons down at one reading: XInput's button bits as they are, plus TRIGGER_BITS.
 pub type Pressed = u32;

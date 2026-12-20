@@ -4,12 +4,7 @@
 
 use super::analog::Control;
 use super::evdev_bits::{ABS_BRAKE, ABS_GAS, ABS_RX, ABS_RY, ABS_RZ, ABS_X, ABS_Y, ABS_Z};
-use super::names::PadButton;
-
-/// A trigger counts as pressed from half way and as released below 0.4 of the way, so a trigger resting near half way
-/// doesn't flicker: the same as on Windows (TRIGGER_PRESSED and TRIGGER_RELEASED in xinput_bits.rs, 128 and 102 of 255).
-const TRIGGER_PRESSED_PERCENT: u64 = 50;
-const TRIGGER_RELEASED_PERCENT: u64 = 40;
+use super::names::{PadButton, TRIGGER_PRESSED_PERCENT, TRIGGER_RELEASED_PERCENT};
 
 /// Which axes of a controller are its triggers, and their buttons. `ABS_Z`/`ABS_RZ` are the triggers only when the right
 /// stick is on `ABS_RX`/`ABS_RY` (the Xbox and Sony drivers): many simple controllers put the right stick on Z and RZ,
