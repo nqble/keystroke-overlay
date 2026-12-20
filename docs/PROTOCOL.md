@@ -65,8 +65,8 @@ don't know.
 - **Repeats are filtered.** Holding a key sends one `d`, not a stream of them.
 - **No stuck keys.** If a release is missed, the app corrects itself; a `snap` is the ground truth.
 - **While paused,** key, stick and trigger events are not sent and a `snap` has empty `down` and `analog` lists. The
-  `cfg` message that ends a pause is followed by a `snap` with the sticks and triggers not at rest; keys held across
-  the pause are not in it.
+  `cfg` message that ends a pause is followed by a `snap` with the controller buttons held and the sticks and
+  triggers not at rest; keys and mouse buttons held across the pause are not in it.
 - **Nothing is stored.** The server keeps only which keys are down right now ([decision 0005](decisions/0005-keystrokes-live-in-memory-only.md)).
 - A client should ignore message types and fields it does not know, so additive changes never break it.
 
