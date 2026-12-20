@@ -299,6 +299,12 @@ pub struct Bus {
     analog_in: Sender<AnalogEvent>,
 }
 
+/// Held names still followed (not sent) while paused. Pause exists so typing stays off screen: keys and mouse buttons
+/// are forgotten, but controller buttons say nothing typed, and the stick and trigger values are kept the same way.
+fn kept_while_paused(code: &str) -> bool {
+    crate::gamepad::is_controller_name(code)
+}
+
 impl Bus {
     /// Pass one key event on to the overlays, or drop it while paused. The pause check, the held-keys update and the
     /// send all happen under the `held` lock, and `set_paused` takes the same lock, so an event that arrives just as
@@ -310,7 +316,8 @@ impl Bus {
             self.keys_seen.store(true, Ordering::Relaxed);
         }
         let mut held = self.held.lock().unwrap();
-        if self.paused.load(Ordering::Relaxed) {
+        let paused = self.paused.load(Ordering::Relaxed);
+        if paused && !kept_while_paused(event.code) {
             return;
         }
         if event.down {
@@ -318,7 +325,9 @@ impl Bus {
         } else {
             held.remove(event.code);
         }
-        let _ = self.tx.send(event); // Err = no listeners; fine.
+        if !paused {
+            let _ = self.tx.send(event); // Err = no listeners; fine.
+        }
     }
 
     /// Pass one stick or trigger value on to the overlays (under the `held` lock, like `forward`). While paused it is
@@ -343,13 +352,14 @@ impl Bus {
         self.keys_seen.load(Ordering::Relaxed)
     }
 
-    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key, but not where the
-    /// sticks and triggers are: the server sends those in a `snap` right after telling the overlays they resumed.
+    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key and mouse button,
+    /// but keeps following the controller (`kept_while_paused`): the server sends it in a `snap` right after telling
+    /// the overlays they resumed, so a trigger held across the pause comes back filled and lit.
     pub fn set_paused(&self, paused: bool) {
         let mut held = self.held.lock().unwrap();
         self.paused.store(paused, Ordering::Relaxed);
         if paused {
-            held.clear();
+            held.retain(|code| kept_while_paused(code));
         }
     }
 
@@ -641,6 +651,34 @@ mod tests {
         });
         assert!(overlay.try_recv().is_err());
         assert!(bus.held.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn controller_buttons_held_across_a_pause_are_held_after_it() {
+        let bus = test_bus();
+        let mut overlay = bus.tx.subscribe();
+        for code in ["PadRT", "PadA", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        while overlay.try_recv().is_ok() {}
+        bus.set_paused(true);
+        bus.forward(KeyEvent {
+            down: false,
+            code: "PadA",
+        });
+        bus.forward(KeyEvent {
+            down: true,
+            code: "PadB",
+        });
+        assert!(overlay.try_recv().is_err(), "nothing passes while paused");
+        bus.set_paused(false);
+        let mut held: Vec<&str> = bus.held.lock().unwrap().iter().copied().collect();
+        held.sort_unstable();
+        assert_eq!(
+            held,
+            ["PadB", "PadRT"],
+            "the snap after Resume lights them; the key is forgotten"
+        );
     }
 
     #[test]
