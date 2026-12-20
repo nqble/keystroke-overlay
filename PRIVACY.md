@@ -55,16 +55,19 @@ the mouse moves; on macOS its event tap is asked only for button presses and rel
 stays in memory, like keys, and Pause drops them too. While the mouse is off, nothing runs and nothing is registered.
 The check in `tools/check-privacy.mjs` fails the build if the code ever asks for the pointer's position or movement.
 
-On Windows and Linux the app can also show one **game controller** (off by default). With it on, the app also sees
+On Windows, Linux and macOS the app can also show one **game controller** (off by default). With it on, the app also sees
 **which controller button is pressed or released** and **where its two sticks and two triggers are** (to move them on
 the drawn controller), in any program, and nothing else: never the controller's name, serial number, battery or motion
 sensors, and nothing is ever sent to the controller (no rumble, no lights). On Windows, Raw Input only wakes the app
 when a controller sends something; the app never reads that record itself, it then asks XInput for the buttons, sticks
 and triggers. On Linux the app opens the controllers in `/dev/input` **read-only** and asks the kernel for the buttons,
-the D-pad, the sticks and the triggers only. Which buttons are held and where the sticks are right now stays in memory,
+the D-pad, the sticks and the triggers only. On macOS Apple's GameController framework calls the app when a
+controller changes, and the app reads only its buttons, D-pad, sticks and triggers; the parts of the library that read a
+controller's battery or motion or drive its lights and haptics aren't even built into the app. Which buttons are held and where the sticks are right now stays in memory,
 like keys, is sent only to the overlay, and Pause drops it too.
-While the controller is off, nothing runs, nothing is registered and no device is open. On macOS the switch says it
-isn't available yet.
+While the controller is off, nothing runs, nothing is registered and no device is open. On macOS no permission is
+asked for (Apple documents none for game controllers); the Input Monitoring permission stays the keyboard's and the
+mouse's.
 
 Use **Pause overlay** (tray menu) whenever you are about to type something private on stream. While paused, the app
 forwards nothing at all.

@@ -178,6 +178,28 @@ Checked on the M1 (macOS 26) with a wired mouse, from a development copy:
   scroll). The app reads the system setting for each wheel notch and flips it back, so `WheelUp` is the wheel turned away
   from you in both settings (checked on and off).
 
+## Game controllers (step 7 of docs/proposals/controllers.md)
+
+Built with Apple's **GameController** framework (`gamepad/macos.rs`, the `objc2-game-controller` crate; chosen over
+IOHIDManager on 2026-12-20), not yet checked with a real controller:
+
+- **No polling and no thread of its own:** GameController calls a value-changed handler on a serial dispatch queue of
+  the app's (each controller's `handlerQueue`) when anything on the controller changes. Handlers are added and removed
+  on the main thread, by the switch and by the connect and disconnect notices. The handler reads the buttons, D-pad, sticks and triggers, and `gamepad/gc_bits.rs` (plain
+  logic, tested everywhere) turns them into presses and values. Only the first controller connected is shown.
+- **A game in front:** `GCController.shouldMonitorBackgroundEvents` is switched on (macOS 11.3 and later; before that it
+  is on by default), when the first controller is attached, as SDL does. macOS 15.4 ignored it by mistake (fixed in 15.5).
+- **Home:** macOS keeps Home for itself (Launchpad or the Games app); the reader sets Home's system-gesture state to
+  "always receive", so macOS still acts on it and the app sees it too, and puts it back when it stops.
+- **Permission:** none that Apple documents for game controllers; Input Monitoring is the keyboard's and the mouse's.
+- **Switching it off** removes the handlers and observers, gives each controller back the main queue and Home's setting,
+  switches background monitoring off again, and lets go of every button and stick.
+
+To check on a Mac with a controller (connected before and after the app starts): every button lights its key, Home
+included; sticks and triggers move on the drawn controller; it still works with a game (or any other app) in front;
+0% CPU with the controller connected and untouched and with the switch off; 20 switches off and on leave no thread or
+memory behind; unplugging lets go of a held button; Pause and resume; and that nothing asks for a permission.
+
 ## Web view differences
 
 - **Cards in columns:** the settings window's cards flow down CSS columns. WebKit keeps the bottom margin of the last card
@@ -193,12 +215,14 @@ Checked on the M1 (macOS 26) with a wired mouse, from a development copy:
 - The Secure Input hint on screen (its logic is tested in code).
 - Safari's Develop menu for the settings window (development builds only).
 - Memory over hours.
+- A game controller (built, see "Game controllers" above).
 - Intel Macs, and macOS versions other than 26; the exact Input Monitoring behavior for listen-only taps there.
 - A run of the README's build steps on a clean Mac.
 
 ## Sources
 
 - Tauri — [macOS code signing](https://v2.tauri.app/distribute/sign/macos/)
+- Apple — [shouldMonitorBackgroundEvents](https://developer.apple.com/documentation/gamecontroller/gccontroller/shouldmonitorbackgroundevents); Developer Forums — [background controller input broken in macOS 15.4](https://developer.apple.com/forums/thread/780929); SDL — [setting it once a controller connects](https://discourse.libsdl.org/t/sdl-fix-crash-when-reading-background-events-for-mfi-controllers-on-macos-09086/36326)
 - Apple Developer Forums — [Input Monitoring permission list](https://developer.apple.com/forums/thread/828052), [why input monitoring permission is/isn't required](https://developer.apple.com/forums/thread/122492)
 - [tauri-plugin-macos-input-monitor](https://github.com/yigitkonur/tauri-plugin-macos-input-monitor) (community plugin README: silent tap failure, restart after granting)
 - Secure Event Input stalls taps system-wide: [Cursor report](https://forum.cursor.com/t/cursor-leaks-secure-event-input-breaks-all-system-wide-input-taps-until-quit-or-screen-lock/167585), [1Password community](https://www.1password.community/1password-at-work-58/secure-input-blocking-other-apps-event-taps-25015)

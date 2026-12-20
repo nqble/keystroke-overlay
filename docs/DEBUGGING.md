@@ -97,9 +97,13 @@ Controller buttons, read with our own code ([the plan](proposals/controllers.md)
 - **Sticks and triggers:** a reader sends values only when the rounded value changes, and a stick near the middle
   counts as centered (`gamepad/analog.rs`); the Bus sends each control at most about 60 times a second. A stick that
   drifts on its own shows as `a` messages in the browser's network panel on the overlay page.
-- **macOS** answers "not available on this system yet".
+- **macOS:** Apple's GameController framework (`gamepad/macos.rs`) calls a handler on a dispatch queue of the app's
+  own whenever a controller changes; the handler reads the buttons, D-pad, sticks and triggers. Background events are
+  switched on (`shouldMonitorBackgroundEvents`, macOS 11.3+) so a game can be in front, and Home is set to reach the app
+  as well as macOS. The event log says when a controller connects or disconnects.
 
-Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs. Until the settings window
+Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs (on macOS, no handler is
+set). Until the settings window
 has its switch, turn it on from the debugging connection: `window.__TAURI__.core.invoke("set_gamepad_input", { enabled:
 true })` (it saves the setting only when the capture started). `get_state` says whether it runs (`gamepadRunning`).
 Buttons are handled like keys (memory only, sent only to the local overlay), and the event log says when a slot
