@@ -178,27 +178,77 @@ Checked on the M1 (macOS 26) with a wired mouse, from a development copy:
   scroll). The app reads the system setting for each wheel notch and flips it back, so `WheelUp` is the wheel turned away
   from you in both settings (checked on and off).
 
-## Game controllers (step 7 of docs/proposals/controllers.md)
+## Game controllers (steps 7 and 8 of docs/proposals/controllers.md)
 
 Built with Apple's **GameController** framework (`gamepad/macos.rs`, the `objc2-game-controller` crate; chosen over
-IOHIDManager on 2026-12-20), not yet checked with a real controller:
+IOHIDManager on 2026-12-20), with an **IOHIDManager fallback** for controllers GameController doesn't list
+(`gamepad/macos_hid.rs`, 2026-12-21). Neither is checked with a real controller yet.
 
-- **No polling and no thread of its own:** GameController calls a value-changed handler on a serial dispatch queue of
-  the app's (each controller's `handlerQueue`) when anything on the controller changes. Handlers are added and removed
-  on the main thread, by the switch and by the connect and disconnect notices. The handler reads the buttons, D-pad, sticks and triggers, and `gamepad/gc_bits.rs` (plain
-  logic, tested everywhere) turns them into presses and values. Only the first controller connected is shown.
+- **No polling:** GameController calls a value-changed handler on a serial dispatch queue of the app's (each
+  controller's `handlerQueue`) when anything on the controller changes. Handlers are added and removed on the main
+  thread, by the switch and by the connect and disconnect notices. The handler reads the buttons, D-pad, sticks and
+  triggers, and `gamepad/gc_bits.rs` (plain logic, tested everywhere) turns them into presses and values.
 - **A game in front:** `GCController.shouldMonitorBackgroundEvents` is switched on (macOS 11.3 and later; before that it
   is on by default), when the first controller is attached, as SDL does. macOS 15.4 ignored it by mistake (fixed in 15.5).
 - **Home:** macOS keeps Home for itself (Launchpad or the Games app); the reader sets Home's system-gesture state to
   "always receive", so macOS still acts on it and the app sees it too, and puts it back when it stops.
 - **Permission:** none that Apple documents for game controllers; Input Monitoring is the keyboard's and the mouse's.
 - **Switching it off** removes the handlers and observers, gives each controller back the main queue and Home's setting,
-  switches background monitoring off again, and lets go of every button and stick.
+  switches background monitoring off again, stops the fallback, and lets go of every button and stick.
 
-To check on a Mac with a controller (connected before and after the app starts): every button lights its key, Home
-included; sticks and triggers move on the drawn controller; it still works with a game (or any other app) in front;
-0% CPU with the controller connected and untouched and with the switch off; 20 switches off and on leave no thread or
-memory behind; unplugging lets go of a held button; Pause and resume; and that nothing asks for a permission.
+**What a Mac showed (2026-12-21, macOS 26.6.2, M1):** a GameSir G7 Pro (USB maker 0x3537, product 0x1022), wired and
+over Bluetooth, was not in `GCController.controllers()` at all, while macOS's HID layer listed it as a Game Pad (usage
+page 0x01, usage 0x05). So GameController alone can't show it.
+
+**The HID fallback** starts and stops with the GameController reader, so the app still has one controller reader:
+
+- **How it runs:** one thread with a run loop (like the keyboard's and the mouse's) and an IOHIDManager scheduled on it,
+  matching Game Pads and Joysticks only (never keyboards or mice), opened **shared**, never seized. It calls the app when
+  such a device appears or goes away and when one of its values changes; otherwise the thread sleeps. Stopping takes the
+  callbacks off, unschedules, closes and releases the manager, then ends the thread.
+- **No double reading:** makers whose controllers GameController reads (Microsoft, Sony, Nintendo) are skipped, and one
+  controller is shown across both readers, a controller GameController lists before one read through HID, so the HID
+  copy of a controller GameController also reads (an MFi controller, say) is never the one shown.
+- **Buttons:** HID numbers buttons without saying where they are. The default order (`gamepad/hid_maps.rs`) is Linux's
+  gamepad order, the most common among the macOS controllers in SDL's GameControllerDB and the G7 Pro's own entries there:
+
+  | HID button | 1 | 2 | 4 | 5 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Lights | `PadA` | `PadB` | `PadX` | `PadY` | `PadLB` | `PadRB` | `PadLT` | `PadRT` | `PadBack` | `PadStart` | `PadHome` | `PadLS` | `PadRS` |
+
+  Buttons 3, 6 and past 15 are ignored. Buttons 9 and 10 count only when the controller has no trigger axes.
+- **Sticks and triggers:** scaled by each element's own range; up is up (HID counts Y downward, as the overlay does). The
+  triggers are Brake and Accelerator, or Z and Rz when the right stick is on Rx and Ry (else Z and Rz are the right
+  stick), as on Linux. A trigger counts as pressed from half way and as let go below 0.4.
+- **D-pad:** a Hat Switch (8 positions and a "centered" value) or the four D-pad usages.
+- **Permission:** Apple doesn't say whether opening a Game Pad needs Input Monitoring. If macOS refuses
+  (`kIOReturnNotPermitted`), the fallback stops quietly, the event log says "no HID fallback" (or, for one controller,
+  "couldn't be opened through HID" with the code), and GameController reads on. To confirm on a Mac.
+- **A game in front:** IOHIDManager isn't tied to the app in front, so it should keep reading: to confirm on a Mac.
+
+**Learning a controller's button numbers.** Input is never logged, so the app doesn't print them. Debug tab → Key
+monitor → Start, then press each button: the name it shows, read back through the table above, is the button's HID
+number (`PadX` is button 4). A button that shows nothing is 3, 6 or past 15; for those, Chrome on the same Mac with the
+overlay page open (`http://127.0.0.1:7878/`) and its developer console: `navigator.getGamepads()` lists each button by
+its place (index 0 is HID button 1 while `mapping` is empty; with `"standard"` Chrome has reordered them itself). Add a
+controller whose order differs to `BUTTON_MAP_OVERRIDES` in `gamepad/hid_maps.rs` (the comment there says how).
+
+**To check on a Mac** (with GameController's controllers and with the GameSir G7 Pro, wired and over Bluetooth;
+connected before and after the app starts):
+
+- every button lights its key, by its place (A at the bottom), Home included; with the G7 Pro, the event log says "a
+  controller connected (HID)";
+- sticks: up moves the drawn stick up, right moves it right; triggers fill and light `PadLT`/`PadRT` past half way;
+  the D-pad, diagonals included, lets go of the old direction when it rocks;
+- it still works with a game (or any other app) in front;
+- 0% CPU with the controller connected and untouched, and with the switch off;
+- 20 switches off and on, with and without the controller, leave no thread (`gamepad-hid` gone each time) or memory
+  behind;
+- unplugging lets go of a held button and centers the sticks, and plugging back in shows it again;
+- Pause and resume;
+- whether macOS asks for any permission (Input Monitoring, Bluetooth) when the switch is turned on, with Input
+  Monitoring on and off, and whether the event log says "no HID fallback" or "couldn't be opened through HID";
+- with an Xbox or PlayStation controller and the G7 Pro both connected: only one is shown, GameController's.
 
 ## Web view differences
 
@@ -215,7 +265,7 @@ memory behind; unplugging lets go of a held button; Pause and resume; and that n
 - The Secure Input hint on screen (its logic is tested in code).
 - Safari's Develop menu for the settings window (development builds only).
 - Memory over hours.
-- A game controller (built, see "Game controllers" above).
+- A game controller, through GameController or the HID fallback (built, see "Game controllers" above).
 - Intel Macs, and macOS versions other than 26; the exact Input Monitoring behavior for listen-only taps there.
 - A run of the README's build steps on a clean Mac.
 

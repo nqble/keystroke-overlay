@@ -100,7 +100,11 @@ Controller buttons, read with our own code ([the plan](proposals/controllers.md)
 - **macOS:** Apple's GameController framework (`gamepad/macos.rs`) calls a handler on a dispatch queue of the app's
   own whenever a controller changes; the handler reads the buttons, D-pad, sticks and triggers. Background events are
   switched on (`shouldMonitorBackgroundEvents`, macOS 11.3+) so a game can be in front, and Home is set to reach the app
-  as well as macOS. The event log says when a controller connects or disconnects.
+  as well as macOS. Controllers GameController doesn't list are read through IOHIDManager (`gamepad/macos_hid.rs`, one
+  thread asleep in a run loop); a button lighting the wrong key there means its maker's order isn't the default:
+  [MAC-PORT.md](MAC-PORT.md), "Game controllers", says how to learn the button numbers and `gamepad/hid_maps.rs` how to
+  add the controller. The event log says when a controller connects or disconnects (and "(HID)" for the fallback), and
+  why the fallback didn't start if it didn't.
 
 Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs (on macOS, no handler is
 set). Until the settings window

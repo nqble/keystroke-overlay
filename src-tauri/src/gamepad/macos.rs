@@ -5,8 +5,13 @@
 //! for Xbox, PlayStation and other controllers alike. What the buttons and values mean is plain logic in gc_bits.rs;
 //! this file only talks to GameController.
 //!
-//! **How it runs.** No thread of our own. Each controller's `handlerQueue` is set to a serial dispatch queue of ours
-//! (`QUEUE_LABEL`), which macOS runs on a thread of its pool only while there is work, so at idle nothing runs there.
+//! **The HID fallback.** GameController lists only the controllers Apple supports, so `start` also starts
+//! macos_hid.rs for the others, and `Handle::stop` stops both. Both feed the same `Reader`, so one controller is shown
+//! in all (`gc_bits::Controllers`). If the fallback can't start, GameController reads on alone.
+//!
+//! **How it runs.** GameController needs no thread of ours. Each controller's `handlerQueue` is set to a serial dispatch
+//! queue of ours (`QUEUE_LABEL`), which macOS runs on a thread of its pool only while there is work, so at idle nothing
+//! runs there.
 //! GameController calls our value-changed handler on it; the handler reads the whole extended gamepad (buttons, D-pad,
 //! sticks, triggers) and hands it to `gc_bits::Controllers`, kept in `Reader`. Handlers are added and removed where
 //! Apple's own examples do it: by `start` and `stop` (on the main thread, where Tauri runs the switch's command) and by
@@ -30,8 +35,8 @@
 //! battery, motion, light or haptics (those parts of the crate aren't even built, Cargo.toml), and nothing is sent to a
 //! controller (tools/check-privacy.mjs). No permission is asked for: Apple documents none for controllers.
 
-use super::gc_bits::{Controllers, GamepadReading, GcButton, BUTTONS};
-use super::Output;
+use super::gc_bits::{Controllers, GamepadReading, GcButton, Source, BUTTONS};
+use super::{macos_hid, Output};
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::rc::Retained;
@@ -48,33 +53,34 @@ use std::sync::{Arc, Mutex};
 /// The name of the reader's dispatch queue (shown in crash reports and Instruments).
 const QUEUE_LABEL: &str = "com.keyoverlay.gamepad";
 
-/// What the handlers use: the controllers and what is shown of them. It holds no GameController object.
-struct Reader {
+/// What the handlers of both readers use: the controllers and what is shown of them. It holds no GameController or HID
+/// object.
+pub(super) struct Reader {
     output: Output,
     controllers: Controllers,
     stopped: bool,
 }
 
-type SharedReader = Arc<Mutex<Reader>>;
+pub(super) type SharedReader = Arc<Mutex<Reader>>;
 
 impl Reader {
     /// A new controller's number, or None once stopped.
-    fn connect(&mut self) -> Option<usize> {
+    pub(super) fn connect(&mut self, source: Source) -> Option<usize> {
         if self.stopped {
             return None;
         }
-        Some(self.controllers.connect())
+        Some(self.controllers.connect(source, &self.output))
     }
 
     /// A new reading of a controller, from its handler.
-    fn changed(&mut self, number: usize, reading: &GamepadReading) {
+    pub(super) fn changed(&mut self, number: usize, reading: &GamepadReading) {
         if self.stopped {
             return;
         }
         self.controllers.reading(number, reading, &self.output);
     }
 
-    fn disconnect(&mut self, number: usize) {
+    pub(super) fn disconnect(&mut self, number: usize) {
         self.controllers.disconnect(number, &self.output);
     }
 
@@ -120,6 +126,8 @@ struct Parts {
 pub struct Handle {
     parts: Parts,
     observers: Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
+    /// The HID fallback, when it started.
+    hid: Option<macos_hid::Handle>,
 }
 
 // SAFETY: the observer tokens are only handed back to NSNotificationCenter, which may be called from any thread (objc2
@@ -137,6 +145,9 @@ impl Handle {
         }
         if let Ok(mut attachments) = self.parts.attachments.lock() {
             attachments.stop();
+        }
+        if let Some(hid) = self.hid {
+            hid.stop();
         }
         if let Ok(mut reader) = self.parts.reader.lock() {
             reader.stop();
@@ -175,7 +186,8 @@ pub fn start(output: Output) -> Result<Handle, String> {
         }
     }
     crate::debug::log("controller input: reading with GameController");
-    Ok(Handle { parts, observers })
+    let hid = macos_hid::start_quietly(&parts.reader);
+    Ok(Handle { parts, observers, hid })
 }
 
 /// A notice from GameController.
@@ -220,7 +232,12 @@ impl Attachments {
         let Some(gamepad) = (unsafe { controller.extendedGamepad() }) else {
             return;
         };
-        let Some(number) = parts.reader.lock().ok().and_then(|mut reader| reader.connect()) else {
+        let connected = parts
+            .reader
+            .lock()
+            .ok()
+            .and_then(|mut reader| reader.connect(Source::GameController));
+        let Some(number) = connected else {
             return;
         };
         self.monitor_in_background();
