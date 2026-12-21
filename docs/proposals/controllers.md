@@ -91,9 +91,11 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 - On Windows the Raw Input record is never read; it only wakes the reader. On Linux controllers are opened read-only.
   On macOS only the extended gamepad's buttons, D-pad, sticks and triggers are read.
 - `npm run check:privacy`: the file-write rule covers `gamepad/`, and `CONTROLLER_SEND` refuses XInput's rumble call,
-  Linux's force-feedback upload and GameController's haptics, light, player number and motion sensors anywhere;
-  `CONTROLLER_DETAILS` refuses reading a controller's name, battery or motion; and `objc2-game-controller` must not build
-  its battery, motion, light or haptics parts (built). PRIVACY.md has the controller paragraph.
+  Linux's force-feedback upload, GameController's haptics, light, player number and motion sensors, and macOS HID's
+  reports, values and properties written to a device anywhere; `CONTROLLER_DETAILS` refuses reading a controller's name,
+  maker, serial, battery or motion (GameController's and HID's words); `HID_SEIZE` refuses opening a HID device any way
+  but shared; and `objc2-game-controller` must not build its battery, motion, light or haptics parts (built). PRIVACY.md
+  has the controller paragraph.
 
 ## Tests
 
