@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   CONTROLLER_DETAILS,
   CONTROLLER_SEND,
+  HID_SEIZE,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -247,5 +248,70 @@ test("reading a controller's name, battery or motion is caught, and its controls
     'let promotion = settings.promotion();',
   ]) {
     assert.doesNotMatch(line, CONTROLLER_DETAILS, line);
+  }
+});
+
+test("writing to a controller through macOS's HID is caught, and reading its controls is not", () => {
+  for (const line of [
+    'IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, 0, bytes, length);',
+    'IOHIDDeviceSetReportWithCallback(device, kind, id, bytes, length, 1.0, callback, context);',
+    'IOHIDDeviceSetValue(device, element, value);',
+    'IOHIDDeviceSetValueMultiple(device, values);',
+    'IOHIDDeviceSetProperty(device, key, value);',
+    'IOHIDElementSetProperty(element, key, value);',
+    'let transaction = IOHIDTransactionCreate(allocator, device, direction, 0);',
+  ]) {
+    assert.match(line, CONTROLLER_SEND, line);
+  }
+  for (const line of [
+    'IOHIDDeviceRegisterInputValueCallback(device, Some(value_changed), context);',
+    'IOHIDManagerSetDeviceMatchingMultiple(manager, matching.as_concrete_TypeRef());',
+    'let value = IOHIDValueGetIntegerValue(value);',
+  ]) {
+    assert.doesNotMatch(line, CONTROLLER_SEND, line);
+  }
+});
+
+test("reading a controller's name, maker, serial or battery through macOS's HID is caught, and its ids are not", () => {
+  for (const line of [
+    'let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey);',
+    'let maker = IOHIDDeviceGetProperty(device, kIOHIDManufacturerKey);',
+    'let serial = IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey);',
+    'const NAME_KEY: &str = "Product";',
+    'let key = CFString::from_static_string("SerialNumber");',
+    'let key = CFString::from_static_string("Manufacturer");',
+    'let key = CFString::from_static_string("BatteryPercent");',
+    'IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 0, bytes, &mut length);',
+  ]) {
+    assert.match(line, CONTROLLER_DETAILS, line);
+  }
+  for (const line of [
+    'const VENDOR_ID_KEY: &str = "VendorID";',
+    'const PRODUCT_ID_KEY: &str = "ProductID";',
+    'let vendor = IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey);',
+    'let product = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey);',
+  ]) {
+    assert.doesNotMatch(line, CONTROLLER_DETAILS, line);
+  }
+});
+
+test('a HID device opened any other way than shared is caught', () => {
+  for (const line of [
+    'let opened = unsafe { IOHIDManagerOpen(manager, kIOHIDOptionsTypeSeizeDevice) };',
+    'let opened = unsafe { IOHIDManagerOpen(manager, 1) };',
+    'let opened = unsafe { IOHIDManagerOpen(manager, 0) };',
+    'IOHIDDeviceOpen(device, SEIZE);',
+    'const OPEN_SHARED: u32 = 1;',
+    'const OPEN_SHARED: IOOptionBits = 0x01;',
+  ]) {
+    assert.match(line, HID_SEIZE, line);
+  }
+  for (const line of [
+    'let opened = unsafe { IOHIDManagerOpen(manager, OPEN_SHARED) };',
+    'IOHIDManagerClose(manager, OPEN_SHARED);',
+    'const OPEN_SHARED: u32 = 0;',
+    '    fn IOHIDManagerOpen(manager: IOHIDManagerRef, options: u32) -> IOReturn;',
+  ]) {
+    assert.doesNotMatch(line, HID_SEIZE, line);
   }
 });

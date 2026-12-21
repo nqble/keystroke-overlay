@@ -63,11 +63,15 @@ when a controller sends something; the app never reads that record itself, it th
 and triggers. On Linux the app opens the controllers in `/dev/input` **read-only** and asks the kernel for the buttons,
 the D-pad, the sticks and the triggers only. On macOS Apple's GameController framework calls the app when a
 controller changes, and the app reads only its buttons, D-pad, sticks and triggers; the parts of the library that read a
-controller's battery or motion or drive its lights and haptics aren't even built into the app. Which buttons are held and where the sticks are right now stays in memory,
-like keys, is sent only to the overlay, and Pause drops it too.
+controller's battery or motion or drive its lights and haptics aren't even built into the app. A controller
+GameController doesn't list is read through macOS's HID layer instead: the app asks only for game pads and joysticks
+(never keyboards or mice), opens them **shared** (never taking them from other apps), and reads their button, stick,
+trigger and D-pad values plus two numbers, the maker's and the product's, only to know which button is which; never the
+controller's name or serial number, and nothing is written to it. Which buttons are held and where the sticks are right
+now stays in memory, like keys, is sent only to the overlay, and Pause drops it too.
 While the controller is off, nothing runs, nothing is registered and no device is open. On macOS no permission is
-asked for (Apple documents none for game controllers); the Input Monitoring permission stays the keyboard's and the
-mouse's.
+asked for (Apple documents none for game controllers; whether macOS ever asks for one before the HID fallback opens a
+game pad is still to be confirmed on a Mac); the Input Monitoring permission stays the keyboard's and the mouse's.
 
 Use **Pause overlay** (tray menu) whenever you are about to type something private on stream. While paused, the app
 forwards nothing at all.

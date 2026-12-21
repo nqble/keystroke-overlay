@@ -6,6 +6,10 @@
 //! is a value from 0 to 1 and each stick an x and a y from -1 to 1, with **up** positive. When anything changes, macos.rs
 //! reads the whole profile into a `GamepadReading`, and `Controllers` here turns it into presses, releases and moving
 //! values for the one controller shown (the first connected, as on Windows and Linux).
+//!
+//! Controllers GameController doesn't list are read through HID instead (macos_hid.rs), which builds the same
+//! `GamepadReading` (hid_bits.rs) and hands it to the same `Controllers`, so the rule of which one is shown is here
+//! for both.
 
 use super::analog::{AnalogState, Control, Reading};
 use super::held::HeldButtons;
@@ -119,12 +123,26 @@ pub fn readings(reading: &GamepadReading) -> [Reading; 4] {
     ]
 }
 
-/// The connected controllers and what the overlay shows of the first one. macos.rs gives each controller GameController
-/// reports a number from `connect` and passes on its readings; this decides what is sent.
+/// Where a controller is read from: GameController, or the HID fallback (macos_hid.rs).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Source {
+    GameController,
+    Hid,
+}
+
+/// One connected controller, with its buttons down at its last reading.
+struct Connected {
+    number: usize,
+    source: Source,
+    pressed: Pressed,
+}
+
+/// The connected controllers and what the overlay shows of one of them. macos.rs and macos_hid.rs give each controller
+/// a number from `connect` and pass on its readings; this decides what is sent.
 #[derive(Default)]
 pub struct Controllers {
-    /// Each connected controller's number and its buttons down at its last reading, in the order they connected.
-    connected: Vec<(usize, Pressed)>,
+    /// In the order they connected.
+    connected: Vec<Connected>,
     /// The number the next controller gets: never reused while the capture runs.
     next_number: usize,
     held: HeldButtons,
@@ -132,11 +150,19 @@ pub struct Controllers {
 }
 
 impl Controllers {
-    /// A controller connected: its number.
-    pub fn connect(&mut self) -> usize {
+    /// A controller connected: its number. If it is shown instead of the one shown so far (`shown`), that one lets go.
+    pub fn connect(&mut self, source: Source, output: &Output) -> usize {
+        let shown_before = self.shown();
         let number = self.next_number;
         self.next_number += 1;
-        self.connected.push((number, 0));
+        self.connected.push(Connected {
+            number,
+            source,
+            pressed: 0,
+        });
+        if shown_before.is_some() && self.shown() != shown_before {
+            self.let_go(output);
+        }
         number
     }
 
@@ -144,12 +170,12 @@ impl Controllers {
     /// `HeldButtons`, which lets go only of a button it holds.
     pub fn reading(&mut self, number: usize, reading: &GamepadReading, output: &Output) {
         let shown = self.shown() == Some(number);
-        let Some(entry) = self.connected.iter_mut().find(|(each, _)| *each == number) else {
+        let Some(entry) = self.connected.iter_mut().find(|each| each.number == number) else {
             return;
         };
-        let before = entry.1;
+        let before = entry.pressed;
         let now = pressed(reading, before);
-        entry.1 = now;
+        entry.pressed = now;
         let mut events = Vec::new();
         for (button, down) in changes(before, now) {
             if !down {
@@ -168,7 +194,7 @@ impl Controllers {
     /// A controller went away: if it was the one shown, nothing of it stays lit or pushed, and the next one is shown.
     pub fn disconnect(&mut self, number: usize, output: &Output) {
         let was_shown = self.shown() == Some(number);
-        self.connected.retain(|(each, _)| *each != number);
+        self.connected.retain(|each| each.number != number);
         output.send_keys(self.held.disconnected(number));
         if was_shown {
             output.send_analog(self.analog.center_all());
@@ -178,13 +204,21 @@ impl Controllers {
     /// The capture stops: let go of every button and stick.
     pub fn stop(&mut self, output: &Output) {
         self.connected.clear();
+        self.let_go(output);
+    }
+
+    fn let_go(&mut self, output: &Output) {
         output.send_keys(self.held.release_all());
         output.send_analog(self.analog.center_all());
     }
 
-    /// The number of the controller shown: the first connected.
+    /// The number of the controller shown: the first GameController lists, else the first read through HID. A
+    /// controller GameController supports can show up in HID too (an MFi controller, say), and its HID copy would be
+    /// read with a guessed button map; putting GameController's first means that copy is never the one shown, whatever
+    /// order the two arrive in. (hid_maps.rs also skips the makers GameController reads.)
     fn shown(&self) -> Option<usize> {
-        self.connected.first().map(|(number, _)| *number)
+        let listed = self.connected.iter().find(|each| each.source == Source::GameController);
+        listed.or(self.connected.first()).map(|each| each.number)
     }
 }
 
@@ -299,8 +333,8 @@ mod tests {
     fn only_the_first_controller_is_shown() {
         let (output, keys, analog) = test_output();
         let mut controllers = Controllers::default();
-        let first = controllers.connect();
-        let second = controllers.connect();
+        let first = controllers.connect(Source::GameController, &output);
+        let second = controllers.connect(Source::GameController, &output);
         let mut pushed = with_buttons(&[GcButton::B]);
         pushed.left_stick = (1.0, 0.0);
         controllers.reading(second, &pushed, &output);
@@ -314,8 +348,8 @@ mod tests {
     fn unplugging_the_shown_controller_lets_go_and_shows_the_next() {
         let (output, keys, analog) = test_output();
         let mut controllers = Controllers::default();
-        let first = controllers.connect();
-        let second = controllers.connect();
+        let first = controllers.connect(Source::GameController, &output);
+        let second = controllers.connect(Source::GameController, &output);
         let mut pushed = with_buttons(&[GcButton::LeftShoulder]);
         pushed.right_stick = (0.0, 1.0);
         controllers.reading(first, &pushed, &output);
@@ -331,10 +365,32 @@ mod tests {
     }
 
     #[test]
+    fn a_controller_game_controller_lists_comes_before_one_read_through_hid() {
+        let (output, keys, _analog) = test_output();
+        let mut controllers = Controllers::default();
+        let through_hid = controllers.connect(Source::Hid, &output);
+        controllers.reading(through_hid, &with_buttons(&[GcButton::A]), &output);
+        assert_eq!(
+            keys_sent(&keys),
+            [(true, "PadA")],
+            "shown while GameController lists none"
+        );
+        let listed = controllers.connect(Source::GameController, &output);
+        assert_eq!(keys_sent(&keys), [(false, "PadA")], "the one shown before lets go");
+        controllers.reading(through_hid, &with_buttons(&[GcButton::X]), &output);
+        controllers.reading(listed, &with_buttons(&[GcButton::B]), &output);
+        assert_eq!(keys_sent(&keys), [(true, "PadB")], "only GameController's is shown");
+        controllers.disconnect(listed, &output);
+        assert_eq!(keys_sent(&keys), [(false, "PadB")]);
+        controllers.reading(through_hid, &with_buttons(&[GcButton::Y]), &output);
+        assert_eq!(keys_sent(&keys), [(true, "PadY")], "the HID one is shown again");
+    }
+
+    #[test]
     fn stopping_lets_go_of_everything() {
         let (output, keys, analog) = test_output();
         let mut controllers = Controllers::default();
-        let only = controllers.connect();
+        let only = controllers.connect(Source::GameController, &output);
         let mut pushed = with_buttons(&[GcButton::Home, GcButton::DpadUp]);
         pushed.buttons[GcButton::RightTrigger as usize] = 0.7;
         controllers.reading(only, &pushed, &output);

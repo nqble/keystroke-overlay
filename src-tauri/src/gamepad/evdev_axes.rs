@@ -74,9 +74,7 @@ impl StickAxis {
 
     /// A value of the axis from -1 (left or up) to 1 (right or down).
     pub fn scaled(&self, value: i32) -> f32 {
-        let range = (self.maximum - self.minimum).max(1) as f32;
-        let from_minimum = (value - self.minimum) as f32;
-        from_minimum / range * 2.0 - 1.0
+        fraction_of_range(value, self.minimum, self.maximum) * 2.0 - 1.0
     }
 }
 
@@ -122,9 +120,16 @@ impl Trigger {
 
     /// How far the trigger is pressed, from 0 to 1.
     pub fn fraction(&self, value: i32) -> f32 {
-        let range = (self.maximum - self.minimum).max(1) as f32;
-        (value - self.minimum) as f32 / range
+        fraction_of_range(value, self.minimum, self.maximum)
     }
+}
+
+/// How far `value` is from `minimum` to `maximum`: 0 at the minimum, 1 at the maximum. A driver's empty range counts as
+/// one step, so it never divides by zero.
+pub fn fraction_of_range(value: i32, minimum: i32, maximum: i32) -> f32 {
+    let range = (i64::from(maximum) - i64::from(minimum)).max(1) as f32;
+    let from_minimum = (i64::from(value) - i64::from(minimum)) as f32;
+    from_minimum / range
 }
 
 /// `percent` of the way from minimum to maximum, rounded up (so 0..255 gives 128 and 102, as on Windows).
@@ -203,6 +208,13 @@ mod tests {
         let trigger = Trigger::new(ABS_Z, PadButton::LeftTrigger, 0, 1023);
         assert_eq!(trigger.fraction(0), 0.0);
         assert_eq!(trigger.fraction(1023), 1.0);
+    }
+
+    #[test]
+    fn a_range_as_wide_as_an_i32_does_not_overflow() {
+        assert_eq!(fraction_of_range(i32::MIN, i32::MIN, i32::MAX), 0.0);
+        assert_eq!(fraction_of_range(i32::MAX, i32::MIN, i32::MAX), 1.0);
+        assert_eq!(fraction_of_range(5, 5, 5), 0.0, "an empty range");
     }
 
     #[test]

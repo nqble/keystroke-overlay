@@ -12,6 +12,12 @@
 //! - `gc_bits`: what Apple's GameController gives for a controller (buttons, sticks, triggers), and which is shown. Plain
 //!   logic.
 //! - `macos`: the macOS method (GameController calls a handler on a dispatch queue of ours; nothing polls).
+//! - `hid_bits`: what a macOS controller's HID values mean (buttons, sticks, triggers, the D-pad as a hat), for the
+//!   controllers GameController doesn't list. Plain logic.
+//! - `hid_maps`: which HID button number is which button, per controller, and which controllers are read through HID.
+//!   Plain data.
+//! - `macos_hid`: macOS's HID fallback (an IOHIDManager on a run-loop thread of ours; nothing polls), started and
+//!   stopped by `macos`.
 //!
 //! `start` picks the method for this system and sends the names into the keyboard's event stream, so the dispatcher, the
 //! held keys and Pause work the same. Stick and trigger values go into a stream of their own (`Output::analog`), which
@@ -36,6 +42,7 @@ const CONTROLLER_PREFIX: &str = "Pad";
 
 // Plain logic, built in every build so their tests always run; each is used by the method of one or more systems.
 pub mod analog;
+// The macOS HID fallback uses only part of these two (hid_bits.rs), so the rest is unused there.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod evdev_axes;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -44,6 +51,10 @@ mod evdev_bits;
 mod gc_bits;
 #[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 mod held;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod hid_bits;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod hid_maps;
 #[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 mod names;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -53,6 +64,8 @@ mod xinput_bits;
 mod linux_devices;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_hid;
 #[cfg(windows)]
 mod xinput;
 
