@@ -10,8 +10,8 @@
 //!   sent at most once every `MIN_GAP`, and its last value is always sent, a moment later.
 //!
 //! Values are kept in hundredths (`i8`), the 2 decimals the protocol sends, so "changed" is an exact comparison.
-//! On a system with no controller reader yet (macOS) nothing makes readings, so the reader-side parts are marked
-//! `allow(dead_code)` there, as in `gamepad/mod.rs`.
+//! On a system with no controller reader yet (any but Windows, Linux and macOS) nothing makes readings, so the
+//! reader-side parts are marked `allow(dead_code)` there, as in `gamepad/mod.rs`.
 
 use serde_json::{json, Value};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -68,7 +68,7 @@ pub struct AnalogEvent {
 }
 
 impl AnalogEvent {
-    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+    #[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
     fn centered(control: Control) -> AnalogEvent {
         AnalogEvent { control, x: 0, y: 0 }
     }
@@ -96,23 +96,23 @@ const HUNDRED: f64 = 100.0;
 
 /// How far a stick must leave the middle before it counts as moved: most sticks rest a little off center, and XInput's
 /// own suggestion is about 0.24 of the way. Inside it the stick is sent as centered.
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 const STICK_DEADZONE: f32 = 0.2;
 
 /// A value from -1 to 1 (or 0 to 1) as hundredths, clamped so a driver's out-of-range value can't overflow.
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 fn hundredths(value: f32) -> i8 {
     (value.clamp(-1.0, 1.0) * 100.0).round() as i8
 }
 
 /// The last value sent for each control of the shown controller.
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 #[derive(Default)]
 pub struct AnalogState {
     sent: [(i8, i8); 4],
 }
 
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 impl AnalogState {
     /// The event for a reading, or None when its rounded value is the one already sent.
     pub fn apply(&mut self, reading: Reading) -> Option<AnalogEvent> {

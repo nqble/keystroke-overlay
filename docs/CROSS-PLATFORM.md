@@ -17,6 +17,7 @@ built on v2.0 (it needs the `input` group; [LINUX-PORT.md](LINUX-PORT.md), [MAC-
 | Running the app: tray, settings window, local server, overlay in OBS | yes | yes |
 | Keyboard capture | yes | Linux X11: yes (from v1.4). macOS: yes (v2.0; needs Input Monitoring). Linux Wayland: yes (v2.0; needs the `input` group) |
 | Mouse buttons and wheel (off by default) | yes (Raw Input) | Linux X11: yes (XInput2). Linux Wayland: yes (needs the `input` group). macOS: yes (needs Input Monitoring; trackpad scrolling is ignored) |
+| Controller buttons, sticks and triggers (off by default) | yes (Raw Input wakes it, XInput reads it) | Linux: yes (the controllers in `/dev/input`, read-only). macOS: built (Apple's GameController, no permission); not yet checked with a real controller |
 | End-to-end tests (`npm run test:e2e`), install test, benchmark | yes | no (they drive Windows with PowerShell) |
 | Building the installer, releasing (`npm run build`, `npm run release`, `npm run devbuild`) | yes | no (the Linux and Mac downloads are built on GitHub; a devbuild too: Actions → Devbuild → Run workflow) |
 
@@ -62,7 +63,7 @@ Install the Xcode Command Line Tools (`xcode-select --install`), [Rust](https://
   dependencies. The Linux key
   names and repeat filter (`keyboard/linux_keys.rs`) are plain logic, built and tested everywhere.
 - **macOS-only code:** the settings window's native frame, the template tray icon and the Dock icon that shows only while the settings window is open are small functions in `platform.rs` (`style_settings_window`, `tray_icon`, `set_dock_icon_visible`, `restart_app`, `watch_keyboard_layout`, `install_app_menu`, `on_run_event`); the key capture is `keyboard/macos.rs` (the event tap) and the key labels that follow the keyboard layout are `keyboard/macos_labels.rs`, with the `core-graphics` and `core-foundation` crates as macOS-only
-  dependencies. The key names and repeat filter (`keyboard/macos_keys.rs`) are plain logic, built and tested everywhere.
+  dependencies. The controller reader is `gamepad/macos.rs`, with `objc2-game-controller` (and the `objc2`, `objc2-foundation`, `block2` and `dispatch2` crates the window library already brings) as macOS-only dependencies; what it reads means is plain logic in `gamepad/gc_bits.rs`, tested everywhere. The key names and repeat filter (`keyboard/macos_keys.rs`) are plain logic, built and tested everywhere.
 - On other systems, starting a capture method returns an error instead of capturing keys (`Source::start` in
   `keyboard/mod.rs`). A port adds its own method there: [LINUX-PORT.md](LINUX-PORT.md) has the next Linux steps,
   [MAC-PORT.md](MAC-PORT.md) how the Mac version works.

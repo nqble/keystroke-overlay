@@ -33,7 +33,7 @@
   the usual method. [Games tested so far](docs/GAMES.md).
 - 🖱️ **Shows your mouse too.** Turn on **Show my mouse** and the overlay lights up your clicks and wheel (off by default;
   never where the pointer is or how it moves). Try the **WASD + mouse** layout.
-- 🕹️ **Shows your controller too (Windows and Linux).** Turn on **Show my controller** and the overlay lights up a
+- 🕹️ **Shows your controller too (Windows, Linux and macOS).** Turn on **Show my controller** and the overlay lights up a
   controller's buttons (off by default). Try the **Controller** layout.
 - 🎨 **Yours to design.** Pick a keyboard or build your own, then choose a theme, fine-tune every color and add an
   animation.

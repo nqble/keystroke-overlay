@@ -2,7 +2,8 @@
 
 Status: **Approved, being built** (2026-12-19): our own code on each system, no library
 ([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Buttons are built on Windows and Linux** (steps 1
-to 5), and sticks and triggers as moving values (step 6); macOS is decided separately. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
+to 5), sticks and triggers as moving values (step 6), and **macOS through Apple's GameController** (step 7, chosen
+2026-12-20; not yet checked with a real controller). Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
 
 This plan says how game controllers reach the overlay: buttons as keys first, then sticks and triggers as moving values.
 It follows [design/future-inputs.md](../design/future-inputs.md) for the names, the protocol, the settings and the
@@ -33,14 +34,14 @@ controllers for writing and can't be stopped on macOS.
 
 ## Each system
 
-| | Windows (built) | Linux (built) | macOS |
+| | Windows (built) | Linux (built) | macOS (built, to check on a Mac) |
 |---|---|---|---|
-| Reader | Raw Input (usages 1/5 and 1/4, `RIDEV_INPUTSINK`, `RIDEV_DEVNOTIFY`) wakes a message-only window; it then reads XInput's four slots once | The controllers in `/dev/input` (picked by `BTN_SOUTH` and `ABS_X`), opened **read-only** with the `evdev` crate we already have; `poll()` plus a wake pipe, like `mouse/linux_devices.rs`; inotify for plug-in; the sticks masked out (`EVIOCSMASK`) | IOHIDManager callbacks (no timer), or Apple's GameController framework (one new crate, needs the maintainer's word) |
-| Waits | `GetMessageW`: sleeps until a controller sends something | `poll()` in the kernel | The HID run loop |
-| Controllers seen | Xbox-style (XInput) only, at most 4, and only those with a Raw Input (HID) side (the GameSir has one) | Any with a kernel gamepad driver (xpad, hid-playstation, hid-nintendo give standard codes); X and Y by the maker (`evdev_bits.rs`) | Any HID gamepad |
-| Home | XInputGetStateEx (undocumented, in every xinput1_4.dll) | `BTN_MODE` | to check |
-| Permission | none | most desktops give the person at the computer controllers through systemd's `uaccess`; else the `input` group, which the error names (only when a controller exists and is locked) | to check: Input Monitoring is most likely not needed |
-| New crate | none | none | none, or one |
+| Reader | Raw Input (usages 1/5 and 1/4, `RIDEV_INPUTSINK`, `RIDEV_DEVNOTIFY`) wakes a message-only window; it then reads XInput's four slots once | The controllers in `/dev/input` (picked by `BTN_SOUTH` and `ABS_X`), opened **read-only** with the `evdev` crate we already have; `poll()` plus a wake pipe, like `mouse/linux_devices.rs`; inotify for plug-in; the sticks masked out (`EVIOCSMASK`) | Apple's GameController framework: the extended gamepad's value-changed handler, called on a serial dispatch queue of ours (the controller's `handlerQueue`); the connect and disconnect notices add and remove it; `shouldMonitorBackgroundEvents` on (macOS 11.3+) so a game can be in front |
+| Waits | `GetMessageW`: sleeps until a controller sends something | `poll()` in the kernel | Nothing of ours runs: GameController queues the handler only when a controller changes |
+| Controllers seen | Xbox-style (XInput) only, at most 4, and only those with a Raw Input (HID) side (the GameSir has one) | Any with a kernel gamepad driver (xpad, hid-playstation, hid-nintendo give standard codes); X and Y by the maker (`evdev_bits.rs`) | Those macOS supports with the extended gamepad profile (Xbox, PlayStation, MFi and others); buttons named by place by GameController itself |
+| Home | XInputGetStateEx (undocumented, in every xinput1_4.dll) | `BTN_MODE` | `buttonHome`, set to "always receive" so macOS's own Home action still runs and the app sees it too: to check on a Mac |
+| Permission | none | most desktops give the person at the computer controllers through systemd's `uaccess`; else the `input` group, which the error names (only when a controller exists and is locked) | none documented by Apple for game controllers (Input Monitoring is for keyboards and mice); to confirm on a Mac with Input Monitoring off |
+| New crate | none | none | `objc2-game-controller`, with only the button, stick and trigger parts built (the maintainer's word, 2026-12-20) |
 
 **Measured on Windows** (2026-12-19, Windows 11, a GameSir controller made for Xbox, connected and untouched, a debug
 build of the trial): all 17 buttons with the right names, Home included; buttons still arrive with a full-screen game in
@@ -51,8 +52,10 @@ docs/DEBUGGING.md, "Trying controller input".
 
 - **Code:** `src-tauri/src/gamepad/`: `names.rs` (our buttons and their names), `held.rs` (which are held, so none stays
   lit when its controller goes away), `xinput_bits.rs` (XInput's button word and triggers → pressed and released),
-  `evdev_bits.rs` (Linux's event codes, hat and trigger axes → buttons), and one file per system's reader (`xinput.rs`
-  on Windows, `linux_devices.rs` on Linux). The plain-logic files are tested on every system.
+  `evdev_bits.rs` (Linux's event codes, hat and trigger axes → buttons), `gc_bits.rs` (GameController's buttons, sticks
+  and triggers → pressed, released and values, and which controller is shown), and one file per system's reader
+  (`xinput.rs` on Windows, `linux_devices.rs` on Linux, `macos.rs` on macOS). The plain-logic files are tested on every
+  system.
 - **Start and stop:** like the mouse. `keyboard::Bus::set_gamepad(on)` starts or stops the reader and releases any `Pad…`
   name still held; the command `set_gamepad_input(enabled)` calls it and saves `inputs.gamepad.enabled` only on success;
   `main.rs` starts it at launch when the setting is on.
@@ -64,7 +67,7 @@ docs/DEBUGGING.md, "Trying controller input".
   centers a stick within 0.2 of the middle and sends only changes; `keyboard::Bus` runs `analog::dispatch` (at most one
   value every 16 ms per control, the last always sent, a timer only while a value waits) into its own broadcast, and
   `server.rs` sends `a` messages and the values not at rest in `snap`. On Windows a moving stick wakes the reader
-  through Raw Input; on Linux the stick axes are in the event mask. The overlay's `analog.js` moves the drawn sticks and
+  through Raw Input; on Linux the stick axes are in the event mask; on macOS GameController calls the handler. The overlay's `analog.js` moves the drawn sticks and
   fills the triggers (transforms only).
 
 ## Settings
@@ -86,12 +89,16 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 
 - Kept: the names of held buttons. Never a controller's name, serial, battery or a history.
 - On Windows the Raw Input record is never read; it only wakes the reader. On Linux controllers are opened read-only.
-- `npm run check:privacy`: the file-write rule covers `gamepad/`, and `CONTROLLER_SEND` refuses XInput's rumble call and
-  Linux's force-feedback upload anywhere (built). PRIVACY.md has the controller paragraph.
+  On macOS only the extended gamepad's buttons, D-pad, sticks and triggers are read.
+- `npm run check:privacy`: the file-write rule covers `gamepad/`, and `CONTROLLER_SEND` refuses XInput's rumble call,
+  Linux's force-feedback upload and GameController's haptics, light, player number and motion sensors anywhere;
+  `CONTROLLER_DETAILS` refuses reading a controller's name, battery or motion; and `objc2-game-controller` must not build
+  its battery, motion, light or haptics parts (built). PRIVACY.md has the controller paragraph.
 
 ## Tests
 
-- Unit (every system): names, held buttons, XInput bits, Linux codes, trigger thresholds, stick and trigger scaling,
+- Unit (every system): names, held buttons, XInput bits, Linux codes, GameController's buttons and which controller is
+  shown, trigger thresholds, stick and trigger scaling,
   the dead zone, rounding and the throttle; pausing drops and forgets values; the overlay's `analog.js`; the setting's
   default and sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names (built).
 - Linux CI (built): a virtual Xbox 360 controller made with uinput in a `#[cfg(test)]` module, like the virtual mouse:
@@ -101,6 +108,7 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 - Windows: the e2e `inputs` suite checks the switch and that turning it off ends the thread. Pressing a button from a test
   needs a virtual controller driver (ViGEmBus) on the runner: open question 2. Until then a manual check with a real
   controller (buttons, a game in front, on/off ten times, idle CPU).
+- macOS: the GameController calls can't run in CI; a manual check on a Mac (docs/MAC-PORT.md, "Game controllers").
 
 ## Work order
 
@@ -117,7 +125,8 @@ Each step is one small commit with `npm test` and the checks between steps.
    Linux PC.
 6. ~~Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks)~~
    (built). Still to do: a check with a real controller (Windows and Linux), and that a game in front still moves them.
-7. macOS: the maintainer decides IOHIDManager or GameController.
+7. ~~macOS with Apple's GameController (chosen 2026-12-20 over IOHIDManager): `gamepad/macos.rs` and `gc_bits.rs`, one
+   new crate~~ (built). Still to do: a check with a real controller on a Mac.
 
 ## Open questions
 

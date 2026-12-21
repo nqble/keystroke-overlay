@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CONTROLLER_DETAILS,
   CONTROLLER_SEND,
   LINUX_ACTIVE,
   LINUX_DEVICES,
@@ -212,13 +213,39 @@ test('sending anything to a game controller is caught, and reading one is not', 
     'ioctl(fd, EVIOCSFF, &effect);',
     'let effect = pad.device.upload_ff_effect(data)?;',
     'device.set_ff_gain(0xffff)?;',
+    'controller.setPlayerIndex(GCControllerPlayerIndex::Index1);',
+    'let engine = controller.haptics().unwrap().createEngineWithLocality(locality);',
+    'if let Some(light) = unsafe { controller.light() } {',
+    'motion.setSensorsActive(true);',
   ]) {
     assert.match(line, CONTROLLER_SEND, line);
   }
   for (const line of [
     'let result = unsafe { (self.get_state)(pad as u32, &mut reading) };',
     'GetProcAddress(library, s!("XInputGetState"))',
+    'gamepad.setValueChangedHandler(RcBlock::as_ptr(&handler));',
+    'home.setPreferredSystemGestureState(GCSystemGestureState::AlwaysReceive);',
+    'let highlight = theme.highlight(key);',
   ]) {
     assert.doesNotMatch(line, CONTROLLER_SEND, line);
+  }
+});
+
+test("reading a controller's name, battery or motion is caught, and its controls are not", () => {
+  for (const line of [
+    'let name = unsafe { controller.vendorName() };',
+    'let kind = controller.productCategory();',
+    'let level = controller.battery().map(|battery| battery.batteryLevel());',
+    'let sensors = unsafe { controller.motion() };',
+  ]) {
+    assert.match(line, CONTROLLER_DETAILS, line);
+  }
+  for (const line of [
+    'GcButton::Home => gamepad.buttonHome(),',
+    'unsafe { (pad.xAxis().value(), pad.yAxis().value()) }',
+    'let Some(gamepad) = (unsafe { controller.extendedGamepad() }) else {',
+    'let promotion = settings.promotion();',
+  ]) {
+    assert.doesNotMatch(line, CONTROLLER_DETAILS, line);
   }
 });

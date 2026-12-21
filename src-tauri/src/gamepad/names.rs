@@ -2,9 +2,9 @@
 //! `PadLB`, …). A layout key whose `code` is one of these lights up when that button is held, like a keyboard key.
 //!
 //! Buttons are named by their place on an Xbox-style controller (A is the bottom face button, whatever the controller
-//! prints on it), which is also how XInput and Linux's gamepad codes name them. `PadButton` is our own copy of that list, so this
+//! prints on it), which is also how XInput, Linux's gamepad codes and Apple's GameController name them. `PadButton` is our own copy of that list, so this
 //! table is built and tested in every build. Each system's method turns its own buttons into these
-//! (xinput_bits.rs on Windows, evdev_bits.rs on Linux).
+//! (xinput_bits.rs on Windows, evdev_bits.rs on Linux, gc_bits.rs on macOS).
 //!
 //! Sticks and triggers as moving values (`PadStickL`, the `a` message) are in analog.rs.
 
@@ -38,6 +38,13 @@ pub enum PadButton {
     Left,
     Right,
 }
+
+/// A trigger counts as pressed from half way and as released below 0.4 of the way, so a trigger resting near half way
+/// doesn't flicker (future-inputs.md §3). Each system's method applies them to its own range: 128 and 102 of XInput's 255
+/// on Windows (TRIGGER_PRESSED and TRIGGER_RELEASED in xinput_bits.rs), the driver's range on Linux (evdev_axes.rs), 0.5
+/// and 0.4 on macOS (gc_bits.rs).
+pub const TRIGGER_PRESSED_PERCENT: u64 = 50;
+pub const TRIGGER_RELEASED_PERCENT: u64 = 40;
 
 /// The name the overlay gets for a button.
 pub fn button_name(button: PadButton) -> &'static str {

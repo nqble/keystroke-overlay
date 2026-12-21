@@ -1,7 +1,8 @@
 // =====================================================================================================================
 //  The General tab's Controller card (docs/proposals/controllers.md, "Settings window"): one switch that shows one game
 //  controller's buttons. The command `set_gamepad_input` starts or stops the capture and saves the setting itself, only
-//  after the capture started, so a system without a method (macOS for now) keeps the switch off and shows why.
+//  after the capture started, so a system without a method (any but Windows, Linux and macOS) keeps the switch off and
+//  shows why.
 //  Built like the Mouse card (general-mouse.js).
 // =====================================================================================================================
 import { Note, Section, Switch } from '../blocks.js';

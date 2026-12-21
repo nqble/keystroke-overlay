@@ -68,17 +68,20 @@ Input Monitoring permission as the keyboard; on Linux Wayland, the `input` group
 
 ### Showing your controller too
 
-On **Windows** and **Linux**, Keystroke Overlay can show one game controller's **buttons**: open **Settings → General →
+On **Windows**, **Linux** and **macOS**, Keystroke Overlay can show one game controller's **buttons**: open **Settings → General →
 Controller** and turn on **Show my controller**, then pick the **Controller** layout (under **Built-in** in the New
 layout popup); keys named `PadA`, `PadLB` and so on in your own layouts light up too. Buttons are named by their place
 on an Xbox controller: the bottom face button is A, whatever is printed on it. It works while a game is in front. A
 trigger counts as pressed from half way. On the drawn controller the sticks move with yours and the triggers fill as
-you press them (a stick resting near the middle stays centered). It is off by default and reads nothing while off. On macOS the switch says it isn't available yet.
+you press them (a stick resting near the middle stays centered). It is off by default and reads nothing while off.
 
 - **Windows:** Xbox controllers and others that act like one.
 - **Linux:** any controller with a gamepad driver (Xbox, PlayStation and others), also one switched on after the app.
   Most desktops let you read a controller as you are; if the switch says there is no permission, add yourself to the
   `input` group as it says, then log out and back in.
+- **macOS:** Xbox, PlayStation and the other controllers macOS supports, also one switched on after the app. No
+  permission is needed. macOS uses the Home button itself (Launchpad or the Games app); the app asks macOS to pass it on
+  too.
 
 You can still add a mouse overlay from another program as a second source in OBS, next to this one: for example the
 **input-overlay** OBS plugin, or **Zergatul.Obs.InputOverlay**. The two don't talk to each other; each draws its own part

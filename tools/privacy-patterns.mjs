@@ -62,11 +62,21 @@ export const MOUSE_MOVEMENT_CODES = /\b(REL_X|REL_Y|ABS_X|ABS_Y)\b/;
 
 /**
  * Sending anything to a game controller: XInput's rumble call (`XInputSetState`), the Linux force-feedback upload
- * (`EVIOCSFF`) and the input-device library's force-feedback methods. The controller input only reads buttons
- * (docs/proposals/controllers.md), so none of this is allowed anywhere in the app's Rust code.
+ * (`EVIOCSFF`) and the input-device library's force-feedback methods, and on macOS GameController's haptics, light, player
+ * number (shown on a controller's lights) and motion sensors (switched on in the controller). The controller input only
+ * reads buttons, sticks and triggers (docs/proposals/controllers.md), so none of this is allowed anywhere in the app's
+ * Rust code.
  */
 export const CONTROLLER_SEND =
-  /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION|upload_ff_effect|set_ff_gain|set_ff_autocenter)\b/;
+  /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION|upload_ff_effect|set_ff_gain|set_ff_autocenter|setPlayerIndex|GCDeviceHaptics|createEngineWithLocality|GCDeviceLight|setSensorsActive)\b|\.(haptics|light)\s*\(/;
+
+/**
+ * Reading more of a game controller than its buttons, sticks and triggers, through macOS's GameController: its name and
+ * kind, battery and motion sensors (PRIVACY.md: never a controller's name, serial, battery or motion). Not allowed
+ * anywhere in the app's Rust code.
+ */
+export const CONTROLLER_DETAILS =
+  /\b(vendorName|productCategory|GCDeviceBattery|batteryLevel|batteryState|GCMotion)\b|\.(battery|motion)\s*\(/;
 
 /** Logging and printing: a log line is how keystrokes usually leak. Never allowed. */
 export const LOG = /\b(println!|eprintln!|print!|eprint!|dbg!|log::|tracing::|env_logger)/;

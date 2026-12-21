@@ -9,12 +9,15 @@
 //! - `evdev_bits`: what a Linux controller's events mean (buttons, the D-pad as a hat). Plain logic.
 //! - `evdev_axes`: a Linux controller's sticks and triggers, scaled by the driver's range. Plain logic.
 //! - `linux_devices`: the Linux method (the controllers in /dev/input, read-only; poll() wakes it).
+//! - `gc_bits`: what Apple's GameController gives for a controller (buttons, sticks, triggers), and which is shown. Plain
+//!   logic.
+//! - `macos`: the macOS method (GameController calls a handler on a dispatch queue of ours; nothing polls).
 //!
 //! `start` picks the method for this system and sends the names into the keyboard's event stream, so the dispatcher, the
 //! held keys and Pause work the same. Stick and trigger values go into a stream of their own (`Output::analog`), which
 //! `keyboard::Bus` throttles (`analog::dispatch`) and the server sends as `a` messages. Off by default (`inputs.gamepad.enabled`): the Bus starts and stops it
-//! (`keyboard::Bus::set_gamepad`) and the command `set_gamepad_input` (commands/settings.rs) turns it on and off. macOS
-//! has no method yet and says so.
+//! (`keyboard::Bus::set_gamepad`) and the command `set_gamepad_input` (commands/settings.rs) turns it on and off. Other
+//! systems have no method yet and say so.
 
 use crate::keyboard::KeyEvent;
 use std::sync::mpsc::Sender;
@@ -31,32 +34,38 @@ pub fn is_controller_name(code: &str) -> bool {
 /// Every controller name starts with this (names.rs)
 const CONTROLLER_PREFIX: &str = "Pad";
 
-// Plain logic, built in every build so their tests always run; each is used by the method of one or two systems.
+// Plain logic, built in every build so their tests always run; each is used by the method of one or more systems.
 pub mod analog;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod evdev_axes;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod evdev_bits;
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod gc_bits;
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 mod held;
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 mod names;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod xinput_bits;
 
 #[cfg(target_os = "linux")]
 mod linux_devices;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod xinput;
 
-/// A running capture. `stop` ends its thread and lets go of everything it registered.
+/// A running capture. `stop` ends it and lets go of everything it registered.
 #[cfg(target_os = "linux")]
 pub use linux_devices::Handle;
+#[cfg(target_os = "macos")]
+pub use macos::Handle;
 #[cfg(windows)]
 pub use xinput::Handle;
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub struct Handle;
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 impl Handle {
     pub fn stop(self) {}
 }
@@ -68,7 +77,7 @@ pub struct Output {
     pub analog: Sender<AnalogEvent>,
 }
 
-#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 impl Output {
     fn send_keys(&self, events: Vec<KeyEvent>) {
         for event in events {
@@ -93,7 +102,11 @@ pub fn start(output: Output) -> Result<Handle, String> {
 pub fn start(output: Output) -> Result<Handle, String> {
     linux_devices::start(output)
 }
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub fn start(output: Output) -> Result<Handle, String> {
+    macos::start(output)
+}
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub fn start(_output: Output) -> Result<Handle, String> {
     Err("Controllers aren't available on this system yet.".into())
 }
@@ -102,7 +115,7 @@ pub fn start(_output: Output) -> Result<Handle, String> {
 mod name_tests {
     use super::is_controller_name;
 
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     #[test]
     fn a_system_without_a_method_says_so() {
         let output = super::Output {
