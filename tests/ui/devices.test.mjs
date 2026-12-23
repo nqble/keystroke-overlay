@@ -60,6 +60,25 @@ test('the controller has the standard gamepad buttons, and its sticks and trigge
   for (const trigger of ['PadLT', 'PadRT']) assert.match(text, new RegExp(`data-trigger="${trigger}"`));
 });
 
+// A mark (a letter on a button) is styled by `.part.down + .device-mark`, so it must come right after its button, and
+// both places that draw devices need a rule for it: an unstyled path is filled black.
+test('every mark follows its button, and the overlay and the Keys tab both style marks', () => {
+  for (const name of drawings) {
+    const tags = readFileSync(new URL(name, FOLDER), 'utf8').match(/<(path|rect|circle) [^>]*>/g);
+    tags.forEach((tag, index) => {
+      if (!tag.includes('class="device-mark"')) return;
+      assert.match(tags[index - 1], /data-code="/, `${name}: a mark with no button before it`);
+    });
+  }
+  const controller = readFileSync(new URL('controller.svg', FOLDER), 'utf8');
+  assert.equal(controller.match(/class="device-mark"/g)?.length, 4, 'A, B, X and Y are lettered');
+  const overlayStyles = readFileSync(new URL('../../ui/overlay/overlay.css', import.meta.url), 'utf8');
+  assert.match(overlayStyles, /^\.device-mark \{/m);
+  assert.match(overlayStyles, /\.part\.down \+ \.device-mark \{/);
+  const keysTabStyles = readFileSync(new URL('../../ui/settings/tabs.css', import.meta.url), 'utf8');
+  assert.match(keysTabStyles, /\.device-drawing \.device-mark \{/);
+});
+
 test('a block asks for its own drawing and falls back on its device', () => {
   assert.deepEqual(drawingPaths({ code: 'Mouse', device: 'mouse' }), [
     '/overlay/devices/mouse.svg',

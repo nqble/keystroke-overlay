@@ -61,7 +61,8 @@ A drawn mouse or controller ([proposals/drawn-devices.md](proposals/drawn-device
 `ui/overlay/devices/`, all the overlay needs: `mouse.svg` is the neutral mouse; a drawing of one brand is, for
 example, `controller-xbox.svg`, used by a layout entry with `"device": "controller-xbox"`. Draw it with a `viewBox`, give
 the outline `class="device-body"`, and give each part that lights up a `data-code` with its input name (`MouseLeft`,
-`WheelUp`, `PadA`: [design/future-inputs.md](design/future-inputs.md) §2). Use no colors, scripts, pictures or links:
+`WheelUp`, `PadA`: [design/future-inputs.md](design/future-inputs.md) §2). A letter or sign on a button is a path with
+`class="device-mark"` placed right after that button, so it changes color when the button is pressed. Use no colors, scripts, pictures or links:
 the theme colors it, and `tests/ui/devices.test.mjs` checks the rest. An extra button, one the system doesn't report
 (a gaming mouse's third side button), gets a `data-slot` instead (`side3`, `right1`, `top1`): the person assigns it a
 key in the Keys tab. To offer the drawing as a **Shape** there, add it to `DEVICE_SHAPES` in

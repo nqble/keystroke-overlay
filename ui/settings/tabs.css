@@ -529,6 +529,14 @@ button:disabled:hover {
 .device-drawing [data-slot] {
   fill: var(--color-panel);
 }
+.device-drawing .device-mark {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
 /* An extra button with no key yet: dashed, so it can be found and assigned (the overlay leaves it out). */
 .device-drawing .slot-free {
   fill: transparent;
