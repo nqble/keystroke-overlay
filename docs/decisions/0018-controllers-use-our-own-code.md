@@ -10,7 +10,9 @@ Then our own Windows reader was tried and measured the same way ([proposals/cont
 ## Decision
 - **No controller library.** Each system gets its own reader in `src-tauri/src/gamepad/`, using APIs and crates the app
   already has: Windows reads XInput only when Raw Input says a controller sent something; Linux reads the controllers in
-  `/dev/input` read-only with the `evdev` crate, like the keyboard on Wayland; macOS is decided separately.
+  `/dev/input` read-only with the `evdev` crate, like the keyboard on Wayland. macOS was decided
+  separately (2026-12-20 and 21): Apple's GameController framework, through one small crate of bindings
+  (`objc2-game-controller`), and IOHIDManager for controllers it doesn't list.
 - **Off by default** (`inputs.gamepad.enabled`): while off there is no thread, registration or open device.
 
 ## Why

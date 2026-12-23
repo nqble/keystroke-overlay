@@ -77,7 +77,7 @@ The same two methods, for the mouse buttons and the wheel only ([proposals/mouse
   expects nothing; the wayland job runs the device tests on a uinput virtual mouse (every button and wheel direction, no wake while
   it moves 1,000 times, and the missing-permission error).
 
-### The controller (buttons; off by default)
+### The controller (off by default)
 
 One method on X11 and Wayland ([proposals/controllers.md](proposals/controllers.md)): `gamepad/linux_devices.rs` opens the
 devices with `BTN_SOUTH` and `ABS_X` read-only, never grabbed, in one `poll()` thread with the wake pipe. What the events mean

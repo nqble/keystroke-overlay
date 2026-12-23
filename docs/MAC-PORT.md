@@ -26,7 +26,9 @@ autostart, clipboard, dialog and single-instance plugins. The differences:
   it needs only the **Input Monitoring** permission, where a default tap would ask for the broader Accessibility one.
   `tools/check-privacy.mjs` fails any change that would make the tap do more than listen.
 - **Key codes:** `keyboard/macos_keys.rs` maps macOS virtual key codes to the same names the layouts use (`KeyW`,
-  `Space`, …), by physical position, and filters repeats and releases stuck keys (unit-tested).
+  `Space`, …), by physical position, and filters repeats. A key whose release was never seen (a password box had the
+  keyboard) is let go at the next key event, whichever key that is of, Fn included: the app then asks macOS which keys
+  are really down (unit-tested, with optional proofs: [tests/README.md](../tests/README.md)).
 - **F keys:** on a Mac laptop the top row is brightness, volume and media keys by default, which aren't ordinary key
   events. All of F1 to F12 arrive while Fn is held; without Fn only some do (a test gave F1, F2, F3 and F11).
 - **Secure Input:** while a password field has focus, macOS turns on Secure Event Input and stops every event tap on the
@@ -182,7 +184,7 @@ Checked on the M1 (macOS 26) with a wired mouse, from a development copy:
 
 Built with Apple's **GameController** framework (`gamepad/macos.rs`, the `objc2-game-controller` crate; chosen over
 IOHIDManager on 2026-12-20), with an **IOHIDManager fallback** for controllers GameController doesn't list
-(`gamepad/macos_hid.rs`, 2026-12-21). Neither is checked with a real controller yet.
+(`gamepad/macos_hid.rs`, 2026-12-21). Neither has shown a real controller on a Mac yet.
 
 - **No polling:** GameController calls a value-changed handler on a serial dispatch queue of the app's (each
   controller's `handlerQueue`) when anything on the controller changes. Handlers are added and removed on the main
@@ -262,6 +264,7 @@ connected before and after the app starts):
 ## Not checked yet
 
 - A mouse with back and forward buttons and a wheel that tilts sideways (only left, right and the wheel were tried).
+- That a key left stuck by a password box clears at the next key press, Fn included (its logic is tested in code).
 - The Secure Input hint on screen (its logic is tested in code).
 - Safari's Develop menu for the settings window (development builds only).
 - Memory over hours.

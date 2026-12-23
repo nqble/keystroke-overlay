@@ -1,9 +1,10 @@
 # Proposal: drawn devices (a mouse and a controller on the overlay)
 
-Status: **Being built** (approved 2026-10-31). Built: the eye button, `hiddenInputs` and the tray's Show menu (step 2);
-the groundwork's `device` entry, the mouse drawing and the overlay drawing it (step 1). Next: the key editor and Add ▾
-with mouse capture (step 3). The overlay needs only the drawing's file; the Keys tab lists it as a Shape (docs/EXTENDING.md §4). The mouse comes
-first; the controller follows on the same groundwork.
+Status: **Mostly built** (approved 2026-10-31). Built: the `device` entry, the mouse and controller drawings and their
+Shapes in the Keys tab (docs/EXTENDING.md §4), the eye button, `hiddenInputs` and the tray's Show menu, and mouse and
+controller capture on Windows, Linux and macOS. The switches are two cards in General, **Mouse** and **Controller**, not one
+Inputs card. **Not built:** Keys → Add ▾, which turns the input on by itself; until then a device comes with a built-in
+layout (WASD + mouse, Controller).
 
 The overlay shows a keyboard as keys. A mouse or a game controller looks wrong as a row of square keys, so this plan
 draws them as the device itself: a picture of a mouse or a controller with each button, the wheel, the sticks and the
