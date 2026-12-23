@@ -99,3 +99,14 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# `cfg(kani)` marks the proofs of the key filters (tests/README.md): built only by `cargo kani`, never into the app.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+# How `cargo kani` runs those proofs; nothing else reads this. `stubbing` lets a proof replace a function, and the CBMC
+# option (the program behind Kani) makes it keep track of the filters' short lists entry by entry: without it several
+# proofs run out of memory.
+[package.metadata.kani]
+unstable = { stubbing = true, unstable-options = true }
+flags = { cbmc-args = ["--max-field-sensitivity-array-size", "200"] }

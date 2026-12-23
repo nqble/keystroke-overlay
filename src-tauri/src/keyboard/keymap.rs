@@ -198,6 +198,9 @@ pub const TYPING_KEYS: &[(&str, u32)] = &[
     ("IntlBackslash", 0x56),
 ];
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::{code_name, TYPING_KEYS};

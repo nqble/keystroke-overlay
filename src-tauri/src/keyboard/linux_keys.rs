@@ -180,6 +180,9 @@ impl KeyFilter {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::*;
