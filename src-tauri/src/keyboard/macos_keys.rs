@@ -170,10 +170,11 @@ impl MacKeyFilter {
     /// The events to send for a raw press (`down`) or release of this key. `still_down` asks macOS whether a key is
     /// really held right now; it is only used to find stuck keys.
     pub fn handle(&mut self, mac_keycode: u16, down: bool, still_down: &dyn Fn(u16) -> bool) -> Vec<KeyEvent> {
-        let Some(code) = code_name(mac_keycode) else {
-            return Vec::new();
-        };
+        // First, so that every event lets go of stuck keys, even one of a key without a name.
         let mut events = self.release_stuck_keys(mac_keycode, still_down);
+        let Some(code) = code_name(mac_keycode) else {
+            return events;
+        };
         let position = self
             .held
             .iter()
@@ -190,6 +191,16 @@ impl MacKeyFilter {
             }
         }
         events
+    }
+
+    /// The events to send when macOS says the modifier keys changed. `flags` are the event's flags, which tell whether this
+    /// key is down.
+    pub fn handle_modifier(&mut self, mac_keycode: u16, flags: u64, still_down: &dyn Fn(u16) -> bool) -> Vec<KeyEvent> {
+        if modifier_flag_bit(mac_keycode).is_none() {
+            // Such as Fn: the overlay has no key for it, but stuck keys are still let go.
+            return self.release_stuck_keys(mac_keycode, still_down);
+        }
+        self.handle(mac_keycode, modifier_is_down(mac_keycode, flags), still_down)
     }
 
     /// Release every held key, for when the tap was switched off and releases may have been missed.
@@ -285,6 +296,42 @@ mod tests {
         let events = filter.handle(0, true, &nothing_is_down); // A goes down
         let seen: Vec<_> = events.iter().map(|event| (event.down, event.code)).collect();
         assert_eq!(seen, vec![(false, "KeyW"), (true, "KeyA")]);
+    }
+
+    #[test]
+    fn a_key_without_a_name_lets_go_of_a_stuck_key_too() {
+        let mut filter = MacKeyFilter::default();
+        filter.handle(13, true, &always_down); // W goes down, its release is never seen
+        let nothing_is_down = |_keycode: u16| false;
+        let events = filter.handle(200, true, &nothing_is_down); // no key has this code
+        let seen: Vec<_> = events.iter().map(|event| (event.down, event.code)).collect();
+        assert_eq!(seen, vec![(false, "KeyW")]);
+    }
+
+    #[test]
+    fn the_fn_key_lets_go_of_a_stuck_key_and_shows_nothing_itself() {
+        let fn_key = 63;
+        let mut filter = MacKeyFilter::default();
+        assert!(filter.handle_modifier(fn_key, u64::MAX, &always_down).is_empty());
+        filter.handle(13, true, &always_down); // W goes down, its release is never seen
+        let nothing_is_down = |_keycode: u16| false;
+        let events = filter.handle_modifier(fn_key, u64::MAX, &nothing_is_down);
+        let seen: Vec<_> = events.iter().map(|event| (event.down, event.code)).collect();
+        assert_eq!(seen, vec![(false, "KeyW")]);
+    }
+
+    #[test]
+    fn a_modifier_goes_down_and_up_by_its_flag() {
+        let left_shift_down = 0x0002;
+        let mut filter = MacKeyFilter::default();
+        let pressed = filter.handle_modifier(56, left_shift_down, &always_down);
+        let released = filter.handle_modifier(56, 0, &always_down);
+        let seen: Vec<_> = pressed
+            .iter()
+            .chain(&released)
+            .map(|event| (event.down, event.code))
+            .collect();
+        assert_eq!(seen, vec![(true, "ShiftLeft"), (false, "ShiftLeft")]);
     }
 
     #[test]

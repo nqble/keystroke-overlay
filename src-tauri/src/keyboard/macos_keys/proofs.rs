@@ -124,10 +124,8 @@ fn check_event_in_each_state(down: bool) {
 
 /// Lets one press or release happen. Afterwards the key of the event is held exactly if it was a press: macOS is not
 /// asked about that key, because it has not counted the event yet. The other key is held only if it was before and macOS
-/// says it is really down, so a key whose release was missed does not stay held past the next event.
-///
-/// That next event has to be of a key the app has a name for: the filter ignores the others (`code_name` gives None)
-/// before it looks for stuck keys.
+/// says it is really down, so a key whose release was missed does not stay held past the next event. (An event of a key
+/// without a name has its own proof, `a_key_without_a_name_keeps_the_rules`.)
 fn check_event(state: State, key: usize, down: bool, other_is_really_down: bool) {
     let mut filter = state.filter();
     let mut overlay = state.overlay();
@@ -159,6 +157,50 @@ fn check_event(state: State, key: usize, down: bool, other_is_really_down: bool)
     );
     kani::cover!(let_go_of_other, "a stuck key let go");
     kani::cover!(should_be_held[other], "a key that is really held stays held");
+    forget(filter);
+    forget(events);
+}
+
+/// An event of a key without a name shows nothing itself, but lets go of stuck keys like any other: afterwards a key is
+/// held only if it was before and macOS says it is really down. Only a press is tried: the filter leaves before it looks at
+/// the direction.
+#[kani::proof]
+#[kani::unwind(6)]
+fn a_key_without_a_name_keeps_the_rules() {
+    for state in STATES {
+        for first_is_really_down in [false, true] {
+            for second_is_really_down in [false, true] {
+                if kani::any() {
+                    return check_unnamed_event(state, [first_is_really_down, second_is_really_down]);
+                }
+            }
+        }
+    }
+}
+
+fn check_unnamed_event(state: State, really_down: [bool; KEY_COUNT]) {
+    const KEY_WITHOUT_A_NAME: u16 = 200;
+    let mut filter = state.filter();
+    let mut overlay = state.overlay();
+    let still_down = |keycode: u16| {
+        if keycode == KEYS[0] {
+            return really_down[0];
+        }
+        really_down[1]
+    };
+
+    let events = filter.handle(KEY_WITHOUT_A_NAME, true, &still_down);
+
+    for &event in &events {
+        overlay.follow(event);
+    }
+    let should_be_held = [state.is_held(0) && really_down[0], state.is_held(1) && really_down[1]];
+    check_rules(&filter, &overlay, should_be_held);
+    kani::cover!(events.len() == KEY_COUNT, "two stuck keys let go at once");
+    kani::cover!(
+        events.is_empty() && should_be_held[0],
+        "a key that is really held stays held"
+    );
     forget(filter);
     forget(events);
 }

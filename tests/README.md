@@ -40,8 +40,8 @@ never in the app. The settings are at the end of `src-tauri/Cargo.toml`.
   held on two keyboards goes down with the first and up with the last.
 - Unplugging a keyboard (Linux, Windows) or letting go of everything (macOS) leaves nothing held there, and releases each
   key once, only if no other keyboard holds it.
-- A key that macOS or Windows says is up doesn't stay held past the next event of a key the app has a name for (or, on
-  Windows, the next tick of the stuck-key timer).
+- A key that macOS says is up doesn't stay held past the next event, whichever key that is of. On Windows, it doesn't stay
+  held past the next event of a key the app has a name for, or the next tick of the stuck-key timer.
 - Naming a key never crashes, whatever number the system sends.
 
 **How they work.** Trying every series of events gets slow very quickly. So each proof starts from any state the filter can
@@ -60,7 +60,6 @@ means that a proof may be proving nothing.
   the server.
 - Windows keys with the same name in two places, such as F13 sent with and without a scancode. The tracker holds those apart,
   but the overlay only knows the name: with both held it gets two presses, and the first release shows the key as up.
-- On macOS, that an event of a key without a name lets go of a stuck key. It doesn't: the next event of a named key does.
 
 ## Linux tests (on GitHub)
 
