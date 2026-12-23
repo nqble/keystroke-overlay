@@ -164,7 +164,7 @@ key press → capture method on its own thread:
               Standard      WH_KEYBOARD_LL hook (tiny callback, never blocks input)
               Compatibility Raw Input (registers to receive a copy of keyboard input; nothing sits in the input path)
               (Windows; on Linux XInput2 or the keyboard devices, on a Mac a listen-only event tap: keyboard/)
-          → KeyTracker (drops OS repeats, counts the keyboards holding each key, releases keys that are really up, also from a 250 ms timer while any key is held) → channel → dispatcher thread (tracks held keys; drops everything while paused)
+          → KeyTracker (drops OS repeats, counts the keyboards holding each key, releases keys that are really up, also from a 250 ms timer while any key is held) → channel → dispatcher thread (tracks held keys; sends nothing while paused: keys and mouse buttons are dropped, controller buttons still followed in memory)
           → tokio broadcast → each WebSocket client (/ws on 127.0.0.1)
           → overlay page (OBS) toggles a CSS class on the key; CSS transitions do the animation
 ```

@@ -85,7 +85,7 @@ the steps.
 
 ## Trying controller input
 
-Controller buttons, read with our own code ([the plan](proposals/controllers.md)). Buttons light the keys named
+Controller buttons, sticks and triggers, read with our own code ([the plan](proposals/controllers.md)). Buttons light the keys named
 `PadA`, `PadLB`, … ([design/future-inputs.md](design/future-inputs.md)); a trigger counts as pressed past half way.
 
 - **Windows:** Raw Input wakes the app only when a controller sends something or is plugged in or out, then it reads
@@ -107,14 +107,15 @@ Controller buttons, read with our own code ([the plan](proposals/controllers.md)
   why the fallback didn't start if it didn't.
 
 Off by default (`inputs.gamepad.enabled`); while off nothing is captured and no thread runs (on macOS, no handler is
-set). Until the settings window
-has its switch, turn it on from the debugging connection: `window.__TAURI__.core.invoke("set_gamepad_input", { enabled:
-true })` (it saves the setting only when the capture started). `get_state` says whether it runs (`gamepadRunning`).
+set). Turn it on with **General → Controller → Show my controller**, or from the debugging connection:
+`window.__TAURI__.core.invoke("set_gamepad_input", { enabled: true })` (it saves the setting only when the capture
+started). `get_state` says whether it runs (`gamepadRunning`).
 Buttons are handled like keys (memory only, sent only to the local overlay), and the event log says when a slot
 connects or disconnects, never a button or a controller's name.
 
-**See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, save this as
-`controller.json` and add it with Layout tab → Import:
+**See it work:** Debug tab → Key monitor → Start, then press A: it shows `PadA`. To see it in the overlay, add the
+built-in **Controller** layout (Layout tab → New layout → Built-in): it draws the controller, sticks and triggers
+included. For every button as a plain key, save this as `controller-trial.json` and add it with Layout tab → Import:
 
 ```json
 {

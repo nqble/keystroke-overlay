@@ -4,7 +4,8 @@ Status: **Approved, being built** (2026-12-19): our own code on each system, no 
 ([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)). **Buttons are built on Windows and Linux** (steps 1
 to 5), sticks and triggers as moving values (step 6), and **macOS through Apple's GameController** (step 7, chosen
 2026-12-20) **with an IOHIDManager fallback** for controllers GameController doesn't list (step 8, asked for 2026-12-21
-after a GameSir G7 Pro wasn't listed); neither checked with a real controller yet. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
+after a GameSir G7 Pro wasn't listed); neither has shown a real controller on a Mac yet. On Windows it is
+checked with a real controller; on Linux only with CI's virtual one. Common gamepads first, drawn as a controller ([drawn-devices.md](drawn-devices.md)).
 
 This plan says how game controllers reach the overlay: buttons as keys first, then sticks and triggers as moving values.
 It follows [design/future-inputs.md](../design/future-inputs.md) for the names, the protocol, the settings and the
@@ -46,7 +47,9 @@ controllers for writing and can't be stopped on macOS.
 
 **Measured on Windows** (2026-12-19, Windows 11, a GameSir controller made for Xbox, connected and untouched, a debug
 build of the trial): all 17 buttons with the right names, Home included; buttons still arrive with a full-screen game in
-front; wake-ups under 1 a second, 0 ms CPU per 30 s; 20 on/off switches leave nothing behind. To try it:
+front; wake-ups under 1 a second, 0 ms CPU per 30 s; 20 on/off switches leave nothing behind. **Sticks and triggers**
+(2026-12-20, the same controller): the full range arrives, values come 16 to 20 ms apart, about 2% of one core while a
+stick moves and 0.03 wake-ups a second while nothing does; unplugging lets go of everything. To try it:
 docs/DEBUGGING.md, "Trying controller input".
 
 ## How it works
@@ -64,6 +67,9 @@ docs/DEBUGGING.md, "Trying controller input".
   `main.rs` starts it at launch when the setting is on.
 - **Buttons** go into the keyboard's channel as key events, so the held keys, Pause and `snap` work unchanged. Only the
   first connected controller is shown.
+- **Pause:** unlike keys and mouse buttons, controller buttons and values are remembered in memory while paused (nothing is
+  sent), and the `snap` that follows the end of a pause brings back what is still held, so a trigger or stick held
+  through a pause is drawn right at once.
 - **Triggers** count as pressed from half way and as released below 0.4, so a trigger resting near half way doesn't flicker.
 - **Sticks and triggers as moving values** (future-inputs.md §3, the `a` message: `{"t":"a","k":"PadStickL","x":0.42,"y":-1}`,
   built): each reader scales its values (`xinput_bits.rs`, `evdev_axes.rs`), `analog.rs` rounds them to 2 decimals,
@@ -106,7 +112,7 @@ Controller presses are input like keystrokes: memory only, sent only to the loca
 
 - Unit (every system): names, held buttons, XInput bits, Linux codes, GameController's buttons and which controller is
   shown, macOS HID button maps, axes and hat, trigger thresholds, stick and trigger scaling,
-  the dead zone, rounding and the throttle; pausing drops and forgets values; the overlay's `analog.js`; the setting's
+  the dead zone, rounding and the throttle; pausing sends nothing and resuming brings back what is still held; the overlay's `analog.js`; the setting's
   default and sanitizing; `Bus::set_gamepad(false)` releases held `Pad…` names (built).
 - Linux CI (built): a virtual Xbox 360 controller made with uinput in a `#[cfg(test)]` module, like the virtual mouse:
   buttons, D-pad and a trigger arrive, stick and trigger values arrive and unplugging centers them, unplugging lets go,
@@ -127,13 +133,15 @@ Each step is one small commit with `npm test` and the checks between steps.
 2. ~~The setting `inputs.gamepad.enabled`; `Bus::set_gamepad`; the command; start at launch~~ (built). The Windows
    reader is in every Windows build; other systems answer "not available yet".
 3. ~~The settings window card, hooks in `tests/README.md`; the built-in Controller layout; the e2e `inputs` checks~~
-   (built). Still to do: the General tab's visual baseline (`npm run test:visual`, Windows).
+   (built, the General tab's visual baseline included). The drawing was redone on 2026-12-23: letters on the buttons, rings
+   around the sticks, taller triggers.
 4. ~~PRIVACY.md, USER-GUIDE.md, README.md, future-inputs.md status~~ (done); the privacy check refuses anything sent to a
    controller (`CONTROLLER_SEND`).
 5. ~~Linux reader with the CI virtual-controller tests~~ (built). Still to do: a check with a real controller on a
    Linux PC.
 6. ~~Sticks and triggers as moving values (`a` messages, `server.rs` with a second look, the drawn controller's sticks)~~
-   (built). Still to do: a check with a real controller (Windows and Linux), and that a game in front still moves them.
+   (built; checked on Windows with a real controller). Still to do: a real controller on Linux, and seeing the drawing move
+   with a full-screen game in front.
 7. ~~macOS with Apple's GameController (chosen 2026-12-20 over IOHIDManager): `gamepad/macos.rs` and `gc_bits.rs`, one
    new crate~~ (built). Still to do: a check with a real controller on a Mac.
 8. ~~macOS HID fallback for controllers GameController doesn't list (asked for 2026-12-21): `gamepad/macos_hid.rs`,
@@ -145,4 +153,3 @@ Each step is one small commit with `npm test` and the checks between steps.
 1. A controller without a Raw Input (HID) side is not seen on Windows. If people report one, a slow poll only while such
    a controller is plugged in is the fallback to consider.
 2. Windows e2e: install ViGEmBus on the CI runner to press virtual buttons, or keep it a manual check?
-3. Should `PadLS` / `PadRS` light the stick on the drawn controller instead of separate parts?

@@ -68,7 +68,7 @@ Input Monitoring permission as the keyboard; on Linux Wayland, the `input` group
 
 ### Showing your controller too
 
-On **Windows**, **Linux** and **macOS**, Keystroke Overlay can show one game controller's **buttons**: open **Settings → General →
+On **Windows**, **Linux** and **macOS**, Keystroke Overlay can show one game controller's **buttons, sticks and triggers**: open **Settings → General →
 Controller** and turn on **Show my controller**, then pick the **Controller** layout (under **Built-in** in the New
 layout popup); keys named `PadA`, `PadLB` and so on in your own layouts light up too. Buttons are named by their place
 on an Xbox controller: the bottom face button is A, whatever is printed on it. It works while a game is in front. A
@@ -79,8 +79,9 @@ you press them (a stick resting near the middle stays centered). It is off by de
 - **Linux:** any controller with a gamepad driver (Xbox, PlayStation and others), also one switched on after the app.
   Most desktops let you read a controller as you are; if the switch says there is no permission, add yourself to the
   `input` group as it says, then log out and back in.
-- **macOS:** Xbox, PlayStation and the other controllers macOS supports, also one switched on after the app. No
-  permission is needed. macOS uses the Home button itself (Launchpad or the Games app); the app asks macOS to pass it on
+- **macOS:** Xbox, PlayStation and the other controllers macOS supports, and other gamepads macOS sees over USB or
+  Bluetooth, also one switched on after the app. Apple lists no permission for controllers. If a button of a less common
+  gamepad lights the wrong key, please [report it](https://github.com/nqble/keystroke-overlay/issues). macOS uses the Home button itself (Launchpad or the Games app); the app asks macOS to pass it on
   too.
 
 You can still add a mouse overlay from another program as a second source in OBS, next to this one: for example the
@@ -216,7 +217,7 @@ Under **General → Connection** (**Secure my OBS URL**) you can choose how lock
 Right-click the tray icon for quick actions without opening settings:
 
 - **Pause overlay** — instantly hides the overlay and stops sending keys (handy when typing a password on stream). Click again to resume. You can also set a key combination for it that works from any app, even in a game: **General → Pause shortcut** (off until you set one).
-- **Show** — **Keyboard**, **Mouse** and **Controller**: show or hide each on the overlay, for the current layout (the same as the eye button under the live preview's pause button). Mouse can be picked while **Show my mouse** is on; Controller once the app reads controllers.
+- **Show** — **Keyboard**, **Mouse** and **Controller**: show or hide each on the overlay, for the current layout (the same as the eye button under the live preview's pause button). Mouse can be picked while **Show my mouse** is on, Controller while **Show my controller** is on.
 - **Layout** — switch between layouts.
 - **Restart server** — restarts the overlay server if something gets stuck. OBS reconnects by itself.
 - **Update available** — only appears (at the very top, with a small orange dot on the tray icon) when a newer version exists. Click it to jump to **General → Updates**.
