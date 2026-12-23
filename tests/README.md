@@ -10,6 +10,58 @@ The layers, from quick to thorough:
 | `npm test` | Rust unit tests + `test:ui` + the privacy and every-system checks. The Rust tests cover (settings migration/validation, key naming, key tracking, Raw Input decoding, update URLs, release notes, **hostile-input tests** that feed thousands of corrupted settings and layout files to the cleaning code, secure-link key checks) + `npm run test:ui` + the privacy check | ~1 min | ~1 GB build cache in `src-tauri/target` |
 | `npm run test:e2e` | **End to end:** builds a throwaway copy of the app, drives its real settings window, injects real key presses, runs a real signed update download | ~5–8 min | ~4 GB **temporary, deleted when it finishes** |
 
+## Proofs of the key filters (optional)
+
+The filters between the keyboard and the overlay (`KeyFilter` for Linux, `MacKeyFilter` for macOS, `KeyTracker` for Windows)
+also have proofs, made with [Kani](https://github.com/model-checking/kani). A test tries the events someone thought of;
+Kani tries every one within the limits below, or shows where a rule breaks. You don't need this to contribute: `npm test`
+does not run the proofs, and they are not in CI. It is worth running them after changing one of the filters.
+
+```bash
+cargo install --locked kani-verifier && cargo kani setup                  # once; about 2 GB, on Linux or macOS (not Windows)
+cargo kani --manifest-path src-tauri/Cargo.toml -j 4 --output-format=terse      # all of them
+cargo kani --manifest-path src-tauri/Cargo.toml --harness linux_keys::proofs    # one filter, or one proof
+```
+
+All of them take about 6 minutes with four at a time (`-j 4`), plus 2 for the first build, and about 9 GB of memory (up to
+4 GB each). The filters of all three systems are checked on either one. The proofs need the same Linux packages as the app
+([CROSS-PLATFORM.md](../docs/CROSS-PLATFORM.md)). They were written with Kani 0.69.0; it is a tool you install, not a
+dependency, and nothing in the app or its build uses it.
+
+**Where they are:** `proofs.rs` in `src-tauri/src/keyboard/linux_keys/`, `macos_keys/`, `tracker/` (with `setup.rs`) and
+`keymap/`, plus the pretend overlay they share, `keyboard/proof_overlay.rs`. All of it is behind `#[cfg(kani)]`, so it is
+never in the app. The settings are at the end of `src-tauri/Cargo.toml`.
+
+**What they prove**, for two keys and two keyboards (macOS doesn't say which keyboard a key is on):
+
+- A keyboard never holds a key twice, and what is held is exactly what should be. On Windows, the table of slots and the
+  list of held slots always agree.
+- The overlay sees each key go down, up, down, up: never two presses or two releases in a row, never a release first. A key
+  held on two keyboards goes down with the first and up with the last.
+- Unplugging a keyboard (Linux, Windows) or letting go of everything (macOS) leaves nothing held there, and releases each
+  key once, only if no other keyboard holds it.
+- A key that macOS or Windows says is up doesn't stay held past the next event of a key the app has a name for (or, on
+  Windows, the next tick of the stuck-key timer).
+- Naming a key never crashes, whatever number the system sends.
+
+**How they work.** Trying every series of events gets slow very quickly. So each proof starts from any state the filter can
+be in, lets one thing happen (a press, a release, a keyboard unplugged…), and checks that the rules still hold. The filter
+starts out following the rules, and no single event can break them, so no series of events can either, however long.
+`kani::cover!` lines check that the interesting cases really come up: Kani reports them as *satisfied*, and one that is not
+means that a proof may be proving nothing.
+
+**What they don't prove:**
+
+- Anything about more than two keys or two keyboards at once. The filters treat every key and keyboard alike, so two of
+  each should show any mix-up, but that is an argument, not a proof.
+- Anything with threads. That pausing while keys arrive never leaves a key stuck (`Bus::forward`) stays an ordinary test in
+  `keyboard/mod.rs`.
+- The code around the filters: reading the keyboard, the channel to the overlay (the Windows proofs replace its `send`), and
+  the server.
+- Windows keys with the same name in two places, such as F13 sent with and without a scancode. The tracker holds those apart,
+  but the overlay only knows the name: with both held it gets two presses, and the first release shows the key as up.
+- On macOS, that an event of a key without a name lets go of a stuck key. It doesn't: the next event of a named key does.
+
 ## Linux tests (on GitHub)
 
 `.github/workflows/linux-tests.yml` runs in CI after the Linux downloads are built: it installs the .deb on a virtual

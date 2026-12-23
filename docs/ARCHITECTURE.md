@@ -39,7 +39,8 @@ keystroke-overlay/
 │       │   ├── x11_labels.rs Linux: what each typing key prints (XKB), and a watcher for layout switches
 │       │   ├── macos.rs      macOS: key capture with a listen-only event tap (needs Input Monitoring)
 │       │   ├── macos_keys.rs macOS: key codes -> the same DOM "code" names, plus the repeat and stuck-key filter
-│       │   └── macos_labels.rs macOS: what each typing key prints on the user's keyboard (key labels for other languages)
+│       │   ├── macos_labels.rs macOS: what each typing key prints on the user's keyboard (key labels for other languages)
+│       │   └── proof_overlay.rs, */proofs.rs optional Kani proofs of the three key filters and the key names, never in the app (see tests/README.md, "Proofs of the key filters")
 │       ├── linux_poll.rs   Linux: what the device readers (keyboard, mouse, controller) share: the device folder, opening read-only, poll() with a wake pipe, the plug-in watch, the event mask
 │       ├── mouse/          mouse buttons and wheel (plan: docs/proposals/mouse-input.md); off by default (inputs.mouse.enabled); the Windows, Linux and macOS methods work
 │       ├── gamepad/        one game controller's buttons (docs/proposals/controllers.md); off by default (inputs.gamepad.enabled); buttons, sticks and triggers; Windows: Raw Input wakes it, then it reads XInput; Linux: the controllers in /dev/input, read-only; macOS: Apple's GameController calls a handler on a dispatch queue of ours (macos.rs; what it gives means is gc_bits.rs, tested everywhere), and controllers it doesn't list are read through IOHIDManager on a run-loop thread of ours (macos_hid.rs; their values mean hid_bits.rs, their button orders are hid_maps.rs); analog.rs throttles stick and trigger values
