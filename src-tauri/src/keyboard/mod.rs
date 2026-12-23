@@ -32,6 +32,8 @@ mod macos;
 mod macos_keys;
 #[cfg(target_os = "macos")]
 pub mod macos_labels;
+#[cfg(kani)]
+mod proof_overlay;
 #[cfg(windows)]
 mod rawinput;
 #[cfg_attr(not(windows), allow(dead_code))]
