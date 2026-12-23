@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -691,6 +694,11 @@ export default {
     title: 'Ratón',
     switch: 'Mostrar mi ratón',
     note: 'Los clics y la rueda, en diseños que incluyan un ratón (añada «WASD + ratón» desde «Otros diseños» en la pestaña «Diseño»). La aplicación nunca detecta la posición del puntero.',
+  },
+  generalGamepad: {
+    title: 'Mando',
+    switch: 'Mostrar mi mando',
+    note: 'Botones de un mando de videojuegos, con la misma denominación que en un mando de Xbox, en diseños que incluyen un mando (añada un «Mando» desde la opción «Integrado» en «Nuevo diseño», en la pestaña «Diseño»).',
   },
   generalObsScenes: {
     title: 'Escenas de OBS',

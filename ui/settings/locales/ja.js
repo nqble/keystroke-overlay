@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -666,6 +669,11 @@ export default {
     title: 'マウス',
     switch: 'マウスを表示する',
     note: 'マウスを使用するレイアウトでは、クリックやマウスホイールの操作も表示されます（「レイアウト」タブの「その他のレイアウト」から「WASD + マウス」を追加してください）。本アプリは、ポインタの位置を一切認識しません。',
+  },
+  generalGamepad: {
+    title: 'コントローラー',
+    switch: 'コントローラーを表示する',
+    note: 'Xboxコントローラーと同様の名称が付けられた1つのゲームコントローラーのボタンは、コントローラーを含むレイアウトで表示されます（「レイアウト」タブの「新しいレイアウト」で、「組み込み」からコントローラーを追加してください）。',
   },
   generalObsScenes: {
     title: 'OBSのシーン',

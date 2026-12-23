@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -693,6 +696,11 @@ export default {
     title: 'Souris',
     switch: 'Afficher ma souris',
     note: 'Les clics et la molette, dans les configurations comprenant une souris (ajoutez « WASD + souris » à partir de « Autres configurations » dans l’onglet « Configuration »). L’application ne détecte jamais la position de votre pointeur.',
+  },
+  generalGamepad: {
+    title: 'Manette',
+    switch: 'Afficher ma manette',
+    note: 'Les boutons d’une manette de jeu, nommés comme sur une manette Xbox, dans les configurations utilisant une manette (ajoutez une manette à partir de la liste « Intégrée » dans « Nouvelle configuration » de l’onglet « Configuration »).',
   },
   generalObsScenes: {
     title: 'Scènes OBS',
