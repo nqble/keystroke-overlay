@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -654,6 +657,11 @@ export default {
     title: '鼠标',
     switch: '显示我的鼠标',
     note: '在带鼠标的布局中显示点击和滚轮操作（从“布局”选项卡的“其他布局”中添加 WASD + 鼠标）。本应用始终无法获取您的光标位置。',
+  },
+  generalGamepad: {
+    title: '控制器',
+    switch: '显示我的控制器',
+    note: '在布局中使用控制器时，以 Xbox 控制器上的名称显示单个游戏控制器的按键（在“布局”选项卡的新布局中，从“内置”添加“控制器”）。',
   },
   generalObsScenes: {
     title: 'OBS 场景',

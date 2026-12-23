@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -683,6 +686,11 @@ export default {
     title: 'Maus',
     switch: 'Meine Maus anzeigen',
     note: 'Klicks und das Mausrad werden in Layouts mit Maus angezeigt (fügen Sie „WASD + Maus“ unter „Andere Layouts“ auf der Registerkarte „Layout“ hinzu). Die App erkennt zu keinem Zeitpunkt, wo sich Ihr Mauszeiger befindet.',
+  },
+  generalGamepad: {
+    title: 'Controller',
+    switch: 'Meinen Controller anzeigen',
+    note: 'Tasten eines Spielecontrollers, benannt wie bei einem Xbox-Controller, in Layouts mit einem Controller (fügen Sie unter „Neues Layout“ auf der Registerkarte „Layout“ einen Controller aus den integrierten Optionen hinzu).',
   },
   generalObsScenes: {
     title: 'OBS-Szenen',

@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -657,6 +660,11 @@ export default {
     title: '滑鼠',
     switch: '顯示我的滑鼠',
     note: '在包含滑鼠的佈局中，會顯示點擊和滾輪操作（請在「佈局」分頁的「其他佈局」中新增「WASD + 滑鼠」）。本應用程式絕不會偵測您的游標位置。',
+  },
+  generalGamepad: {
+    title: '控制器',
+    switch: '顯示我的控制器',
+    note: '某款遊戲控制器（命名方式與 Xbox 控制器相同）的按鈕，適用於包含控制器的佈局（請在「佈局」分頁的「新增佈局」中，從「內建」選項中新增控制器）。',
   },
   generalObsScenes: {
     title: 'OBS 場景',

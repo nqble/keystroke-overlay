@@ -97,6 +97,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '3fa82066',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -687,6 +690,11 @@ export default {
     title: 'Mouse',
     switch: 'Mostrar meu mouse',
     note: 'Cliques e a roda do mouse, em layouts que incluem o mouse (adicione WASD + mouse na opção “Outros layouts” da aba “Layout”). O aplicativo nunca detecta a posição do seu ponteiro.',
+  },
+  generalGamepad: {
+    title: 'Controle',
+    switch: 'Mostrar meu controle',
+    note: 'Botões de um controle de videogame, nomeados conforme um controle do Xbox, em layouts com um controle (adicione o “Controle” da opção “Integrado” em “Novo layout” na aba “Layout”).',
   },
   generalObsScenes: {
     title: 'Cenas do OBS',
