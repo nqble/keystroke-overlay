@@ -68,7 +68,9 @@ GameController doesn't list is read through macOS's HID layer instead: the app a
 (never keyboards or mice), opens them **shared** (never taking them from other apps), and reads their button, stick,
 trigger and D-pad values plus two numbers, the maker's and the product's, only to know which button is which; never the
 controller's name or serial number, and nothing is written to it. Which buttons are held and where the sticks are right
-now stays in memory, like keys, is sent only to the overlay, and Pause drops it too.
+now stays in memory, like keys, and is sent only to the overlay. **Pause** stops the sending, but the app keeps following
+the controller in memory (only what is held right now), so a button or stick you still hold is drawn right when you
+resume. Keys and mouse buttons are not followed: Pause drops those.
 While the controller is off, nothing runs, nothing is registered and no device is open. On macOS no permission is
 asked for (Apple documents none for game controllers; whether macOS ever asks for one before the HID fallback opens a
 game pad is still to be confirmed on a Mac); the Input Monitoring permission stays the keyboard's and the mouse's.
@@ -79,7 +81,7 @@ forwards nothing at all.
 ## Where keystrokes go
 
 ```
-keyboard (and mouse buttons and wheel, and controller buttons, if you turn them on)  ->  hook / Raw Input and XInput (Windows), XInput2 or the input devices (Linux), event tap (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
+keyboard (and mouse buttons and wheel, and controller buttons, sticks and triggers, if you turn them on)  ->  hook / Raw Input and XInput (Windows), XInput2 or the input devices (Linux), event tap, GameController and the HID layer (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
 ```
 
 Every step happens on your PC, in memory. When the key is released the event is gone. There is no step that writes
