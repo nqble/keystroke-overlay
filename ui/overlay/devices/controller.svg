@@ -2,23 +2,31 @@
   <!-- The neutral gamepad (docs/proposals/drawn-devices.md): the standard layout every common gamepad shares, buttons
        named by place as on an Xbox pad (docs/design/future-inputs.md §2). Clicking a stick lights the stick itself
        (PadLS, PadRS); data-stick and data-trigger mark the parts that move with the stick and fill with the
-       trigger (ui/overlay/analog.js). Colors come from the theme (ui/overlay/overlay.css). -->
-  <rect data-code="PadLT" data-trigger="PadLT" x="30" y="2" width="30" height="12" rx="5" />
-  <rect data-code="PadRT" data-trigger="PadRT" x="140" y="2" width="30" height="12" rx="5" />
-  <rect data-code="PadLB" x="24" y="17" width="42" height="9" rx="4.5" />
-  <rect data-code="PadRB" x="134" y="17" width="42" height="9" rx="4.5" />
-  <path class="device-body" d="M48 29H152C172 29 186 43 189 64L196 108C198 128 176 140 160 126L140 106H60L40 126C24 140 2 128 4 108L11 64C14 43 28 29 48 29Z" />
-  <circle data-code="PadLS" data-stick="PadStickL" cx="54" cy="62" r="14" />
-  <circle data-code="PadRS" data-stick="PadStickR" cx="128" cy="92" r="14" />
-  <rect data-code="PadUp" x="66" y="78" width="10" height="11" rx="2" />
-  <rect data-code="PadDown" x="66" y="99" width="10" height="11" rx="2" />
-  <rect data-code="PadLeft" x="55" y="89" width="11" height="10" rx="2" />
-  <rect data-code="PadRight" x="76" y="89" width="11" height="10" rx="2" />
-  <circle data-code="PadY" cx="148" cy="50" r="7" />
-  <circle data-code="PadX" cx="134" cy="64" r="7" />
-  <circle data-code="PadB" cx="162" cy="64" r="7" />
-  <circle data-code="PadA" cx="148" cy="78" r="7" />
-  <rect data-code="PadBack" x="82" y="56" width="11" height="7" rx="3.5" />
-  <rect data-code="PadStart" x="107" y="56" width="11" height="7" rx="3.5" />
-  <circle data-code="PadHome" cx="100" cy="42" r="7" />
+       trigger (ui/overlay/analog.js). The extra device-body circles are the rings the sticks move in. Each letter is a
+       device-mark right after its button, so it changes color with it. Colors come from the theme
+       (ui/overlay/overlay.css). -->
+  <path data-code="PadLT" data-trigger="PadLT" d="M36 24V10C36 5 41 2 47 2C56 2 63 6 63 12V24C63 25 62 26 61 26H38C37 26 36 25 36 24Z" />
+  <path data-code="PadRT" data-trigger="PadRT" d="M164 24V10C164 5 159 2 153 2C144 2 137 6 137 12V24C137 25 138 26 139 26H162C163 26 164 25 164 24Z" />
+  <path data-code="PadLB" d="M28 33C34 29 40 28 48 28C57 28 65 29 70 31Q73 32.5 72.5 35Q72 37.5 69 37C62 35.5 55 35 47 35C41 35 35 36 30 38Q27 39 26.5 36.5Q26 34.5 28 33Z" />
+  <path data-code="PadRB" d="M172 33C166 29 160 28 152 28C143 28 135 29 130 31Q127 32.5 127.5 35Q128 37.5 131 37C138 35.5 145 35 153 35C159 35 165 36 170 38Q173 39 173.5 36.5Q174 34.5 172 33Z" />
+  <path class="device-body" d="M62 43H138C146 43 150 40 158 40C174 40 182 49 186 64C192 84 197 104 196 116C195 130 187 138 177 138C165 138 158 128 148 119C143 115 138 114 130 114H70C62 114 57 115 52 119C42 128 35 138 23 138C13 138 5 130 4 116C3 104 8 84 14 64C18 49 26 40 42 40C50 40 54 43 62 43Z" />
+  <path class="device-body" d="M31.5 68a18.5 18.5 0 1 0 37 0a18.5 18.5 0 1 0 -37 0Z" />
+  <path class="device-body" d="M105.5 94a18.5 18.5 0 1 0 37 0a18.5 18.5 0 1 0 -37 0Z" />
+  <path data-code="PadLS" data-stick="PadStickL" d="M37.5 68a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM42.5 68a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0Z" />
+  <path data-code="PadRS" data-stick="PadStickR" d="M111.5 94a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0 -25 0ZM116.5 94a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0Z" />
+  <path data-code="PadUp" d="M76 92L70.5 86.5L70.5 79Q70.5 77 72.5 77L79.5 77Q81.5 77 81.5 79L81.5 86.5Z" />
+  <path data-code="PadDown" d="M76 96L81.5 101.5L81.5 109Q81.5 111 79.5 111L72.5 111Q70.5 111 70.5 109L70.5 101.5Z" />
+  <path data-code="PadLeft" d="M74 94L68.5 99.5L61 99.5Q59 99.5 59 97.5L59 90.5Q59 88.5 61 88.5L68.5 88.5Z" />
+  <path data-code="PadRight" d="M78 94L83.5 88.5L91 88.5Q93 88.5 93 90.5L93 97.5Q93 99.5 91 99.5L83.5 99.5Z" />
+  <path data-code="PadY" d="M142 54a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />
+  <path class="device-mark" d="M147 50L150 54L153 50M150 54V58" />
+  <path data-code="PadX" d="M128 68a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />
+  <path class="device-mark" d="M133.2 64L138.8 72M138.8 64L133.2 72" />
+  <path data-code="PadB" d="M156 68a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />
+  <path class="device-mark" d="M161.6 64V72H164.4C167 72 167 68 164.4 68H161.6M161.6 64H164.4C166.4 64 166.4 68 164.4 68" />
+  <path data-code="PadA" d="M142 82a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z" />
+  <path class="device-mark" d="M146.8 86L150 78L153.2 86M148.2 83.2H151.8" />
+  <path data-code="PadBack" d="M80 66L85 62H93Q94 62 94 63V69Q94 70 93 70H85Z" />
+  <path data-code="PadStart" d="M120 66L115 62H107Q106 62 106 63V69Q106 70 107 70H115Z" />
+  <path data-code="PadHome" d="M93 53a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />
 </svg>
