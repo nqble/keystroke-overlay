@@ -221,6 +221,9 @@ impl KeyTracker {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,6 +262,15 @@ mod tests {
     }
     fn sent(rx: &Receiver<KeyEvent>) -> Vec<(bool, &'static str)> {
         rx.try_iter().map(|e| (e.down, e.code)).collect()
+    }
+
+    /// The state the Kani proofs (tracker/proofs.rs) start from.
+    #[test]
+    fn a_new_tracker_holds_nothing() {
+        let (tracker, _tx, _rx) = quiet();
+        assert!(!tracker.any_held());
+        assert_eq!(tracker.down.len(), SLOT_COUNT);
+        assert!(tracker.down.iter().all(Option::is_none));
     }
 
     #[test]
