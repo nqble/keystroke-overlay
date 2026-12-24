@@ -605,7 +605,7 @@ export default {
     animationTabNote: 'Pressione as teclas para experimentar.',
     keyPictureHelp:
       'Arraste sobre o plano de fundo para selecionar várias teclas. As teclas Tab e Enter também funcionam.',
-    deviceNames: { Mouse: 'Mouse', Controller: 'Controlador' },
+    deviceNames: { Mouse: 'Mouse', Controller: 'Controle' },
     secureLinkOff:
       '**Desativado (padrão):** qualquer programa neste PC pode ler suas teclas pressionadas por meio da URL do OBS. Ative essa opção se você compartilhar o PC.',
     secureLinkOn:
@@ -629,7 +629,7 @@ export default {
   },
   eyeButton: {
     button: 'O que a sobreposição mostra',
-    show: { keyboard: 'Mostrar o teclado', mouse: 'Mostrar o mouse', controller: 'Mostrar o controlador' },
+    show: { keyboard: 'Mostrar o teclado', mouse: 'Mostrar o mouse', controller: 'Mostrar o controle' },
   },
   githubLink: { name: 'Keystroke Overlay no GitHub' },
   general: {
@@ -1197,7 +1197,7 @@ export default {
     show: 'Mostrar',
     keyboard: 'Teclado',
     mouse: 'Mouse',
-    controller: 'Controlador',
+    controller: 'Controle',
     layout: 'Layout',
     restart: 'Reiniciar servidor',
     quit: 'Sair',

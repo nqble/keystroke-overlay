@@ -608,7 +608,7 @@ export default {
     animationTabNote: 'Appuyez sur les touches pour en essayer une.',
     keyPictureHelp:
       "Faites glisser le curseur sur l'arrière-plan pour sélectionner plusieurs touches. Les touches Tab et Entrée fonctionnent également.",
-    deviceNames: { Mouse: 'Souris', Controller: 'Contrôleur' },
+    deviceNames: { Mouse: 'Souris', Controller: 'Manette' },
     secureLinkOff:
       "**Désactivé (par défaut) :** tout programme installé sur cet ordinateur peut lire vos frappes via l'URL d'OBS. Activez cette option si vous partagez votre ordinateur.",
     secureLinkOn:
@@ -1205,7 +1205,7 @@ export default {
     show: 'Afficher',
     keyboard: 'Clavier',
     mouse: 'Souris',
-    controller: 'Contrôleur',
+    controller: 'Manette',
     layout: 'Disposition',
     restart: 'Redémarrer le serveur',
     quit: 'Quitter',
