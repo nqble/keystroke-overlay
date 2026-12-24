@@ -15,7 +15,8 @@ The layers, from quick to thorough:
 The filters between the keyboard and the overlay (`KeyFilter` for Linux, `MacKeyFilter` for macOS, `KeyTracker` for Windows)
 also have proofs, made with [Kani](https://github.com/model-checking/kani). A test tries the events someone thought of;
 Kani tries every one within the limits below, or shows where a rule breaks. You don't need this to contribute: `npm test`
-does not run the proofs, and they are not in CI. It is worth running them after changing one of the filters.
+does not run the proofs. GitHub runs them (`.github/workflows/proofs.yml`) on a pull request that changes a filter or its
+proofs, and again when that reaches `main`. To run them yourself:
 
 ```bash
 cargo install --locked kani-verifier && cargo kani setup                  # once; about 2 GB, on Linux or macOS (not Windows)
@@ -25,8 +26,8 @@ cargo kani --manifest-path src-tauri/Cargo.toml --harness linux_keys::proofs    
 
 All of them take about 6 minutes with four at a time (`-j 4`), plus 2 for the first build, and about 9 GB of memory (up to
 4 GB each). The filters of all three systems are checked on either one. The proofs need the same Linux packages as the app
-([CROSS-PLATFORM.md](../docs/CROSS-PLATFORM.md)). They were written with Kani 0.69.0; it is a tool you install, not a
-dependency, and nothing in the app or its build uses it.
+([CROSS-PLATFORM.md](../docs/CROSS-PLATFORM.md)). They were written with Kani 0.69.0, the version
+`proofs.yml` installs; it is a tool you install, not a dependency, and nothing in the app or its build uses it.
 
 **Where they are:** `proofs.rs` in `src-tauri/src/keyboard/linux_keys/`, `macos_keys/`, `tracker/` (with `setup.rs`) and
 `keymap/`, plus the pretend overlay they share, `keyboard/proof_overlay.rs`. All of it is behind `#[cfg(kani)]`, so it is
