@@ -241,8 +241,8 @@ pub async fn regenerate_link_key(app: AppHandle) -> Result<String, String> {
 }
 
 /// Put every setting back to its default. The user's own layouts, presets and fonts are files and are kept.
-/// Turns off start-with-Windows and the Compatibility input method, then restarts the server. The port and the secure
-/// link are kept so the OBS URL doesn't change (see `settings::reset_keeping_link`).
+/// Turns off start-with-Windows, the Compatibility input method, the mouse and controller inputs and the shortcuts, then
+/// restarts the server. The port and the secure link are kept so the OBS URL doesn't change (see `settings::reset_keeping_link`).
 #[tauri::command]
 pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
     let _ = app.autolaunch().disable();
@@ -256,6 +256,11 @@ pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
         *st.update_cache.lock().unwrap() = None;
         st.auto_check_changed.notify_one(); // the default turns automatic checks back on
     }
+    app.run_on_main_thread({
+        let app = app.clone();
+        move || stop_what_a_reset_turns_off(&app)
+    })
+    .map_err(|e| e.to_string())?;
     let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || crate::tray::restart_server_inner(&app_handle))
         .await
@@ -264,6 +269,18 @@ pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
     crate::tray::refresh_tray_layouts(&app); // the default order is back
     sync_tray(&app);
     Ok(obs_url(&app.state::<AppState>().shared))
+}
+
+/// What was running for the old settings and is off by default: the mouse and controller captures, the shortcuts and Debug
+/// mode's detail. On the main thread, where the switches in the settings window start and stop them too.
+fn stop_what_a_reset_turns_off(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let settings = st.shared.settings.read().unwrap().clone();
+    st.shared.bus.follow_inputs(&settings);
+    if let Err(problem) = crate::hotkeys::apply(app, &settings) {
+        crate::debug::log(format!("the shortcuts could not be turned off: {problem}"));
+    }
+    crate::debug::set_enabled(settings["general"]["debugMode"].as_bool().unwrap_or(false));
 }
 
 #[tauri::command]

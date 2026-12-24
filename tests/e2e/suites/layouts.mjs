@@ -345,6 +345,7 @@ const S1 = (await p.invoke('get_state')).ok.settings;
 await p.invoke('save_settings', {
   settings: { ...S1, style: { ...S1.style, radius: 33, opacity: 0.4 }, animation: { ...S1.animation, speed: 400 } },
 });
+await p.invoke('set_mouse_input', { enabled: true });
 await p.invoke('set_secure_link', { enabled: true });
 await sleep(1500);
 await tab('general');
@@ -374,6 +375,7 @@ check(
     R.url.startsWith('http://localhost:7879/?key='),
   JSON.stringify([R.settings.style.radius, R.secureLink, R.url]),
 );
+check('Reset stops the mouse input', !R.settings.inputs.mouse.enabled && R.mouseRunning === false);
 await p.invoke('set_secure_link', { enabled: false }); // the rest of the suite reads the plain address
 check('Reset keeps the layouts you made', (await api()).some((l) => l.id === keep) && R.settings.layout.id === 'tkl');
 await p.invoke('delete_layout', { id: keep });
