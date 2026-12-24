@@ -29,6 +29,17 @@ pub fn shown_in_order<'a>(all: &'a [Value], order: &Value) -> Vec<&'a Value> {
     shown
 }
 
+/// The tray's Layout menu: the id and name of each layout shown, in order.
+pub fn menu_entries(all: &[Value], order: &Value) -> Vec<(String, String)> {
+    let mut entries = Vec::new();
+    for layout in shown_in_order(all, order) {
+        let id = layout["id"].as_str().unwrap_or("");
+        let name = layout["name"].as_str().unwrap_or(id);
+        entries.push((id.to_string(), name.to_string()));
+    }
+    entries
+}
+
 /// The order as saved: layout ids only (the same characters as any layout id), each once, at most MAX_ORDER.
 pub fn clean_order(raw: &Value) -> Value {
     let mut seen: Vec<String> = Vec::new();
@@ -66,6 +77,16 @@ mod tests {
             .map(|l| &l["id"])
             .collect();
         assert_eq!(ids, [&json!("also-mine"), &json!("full"), &json!("mine")]);
+    }
+
+    #[test]
+    fn a_new_installs_tray_menu_lists_the_layout_tabs_four_layouts() {
+        let root = std::env::temp_dir().join(format!("ko-tray-menu-{}", std::process::id()));
+        let all = crate::server::layouts(&crate::settings::Paths { root });
+        assert!(all.len() > DEFAULT_ORDER.len(), "the others wait in New layout's Built-in");
+        let entries = menu_entries(&all, &crate::settings::defaults()["layout"]["order"]);
+        let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, DEFAULT_ORDER);
     }
 
     #[test]
