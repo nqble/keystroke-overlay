@@ -449,7 +449,7 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
                     Err(broadcast::error::RecvError::Lagged(_)) => "cfg",
                     Err(_) => break,
                 };
-                resumed = pause.just_resumed(st.shared.bus.paused.load(Ordering::Relaxed));
+                resumed = pause.just_resumed(kind, st.shared.bus.paused.load(Ordering::Relaxed));
                 cfg_msg(&st, kind)
             },
             incoming = sock.recv() => match incoming { Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break, _ => continue },
@@ -477,8 +477,12 @@ impl PauseWatch {
         PauseWatch { was_paused: paused }
     }
 
-    /// Call with the pause state each `cfg` message tells the page: true when it ends a pause.
-    fn just_resumed(&mut self, paused: bool) -> bool {
+    /// Call with each notice sent to the page and the pause state now: true when it tells the page a pause ended. An
+    /// `assets` notice says nothing about the pause, so the page still thinks it is paused after it.
+    fn just_resumed(&mut self, kind: &str, paused: bool) -> bool {
+        if kind == "assets" {
+            return false;
+        }
         let resumed = self.was_paused && !paused;
         self.was_paused = paused;
         resumed
@@ -504,15 +508,18 @@ mod tests {
     #[test]
     fn only_the_notice_that_ends_a_pause_is_followed_by_a_snapshot() {
         let mut pause = PauseWatch::new(false);
-        assert!(!pause.just_resumed(false), "a settings change while running");
-        assert!(!pause.just_resumed(true), "pausing");
-        assert!(!pause.just_resumed(true), "a settings change while paused");
-        assert!(pause.just_resumed(false), "resuming");
-        assert!(!pause.just_resumed(false), "the next settings change");
+        assert!(!pause.just_resumed("cfg", false), "a settings change while running");
+        assert!(!pause.just_resumed("cfg", true), "pausing");
+        assert!(!pause.just_resumed("cfg", true), "a settings change while paused");
+        assert!(pause.just_resumed("cfg", false), "resuming");
+        assert!(!pause.just_resumed("cfg", false), "the next settings change");
         assert!(
-            PauseWatch::new(true).just_resumed(false),
+            PauseWatch::new(true).just_resumed("cfg", false),
             "connected while paused, then resumed"
         );
+        let mut pause = PauseWatch::new(true);
+        assert!(!pause.just_resumed("assets", false), "a layout added just as the pause ends");
+        assert!(pause.just_resumed("cfg", false), "the notice that tells the page");
     }
 
     /// A server state with no capture running and these settings.
