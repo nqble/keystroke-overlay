@@ -518,7 +518,10 @@ mod tests {
             "connected while paused, then resumed"
         );
         let mut pause = PauseWatch::new(true);
-        assert!(!pause.just_resumed("assets", false), "a layout added just as the pause ends");
+        assert!(
+            !pause.just_resumed("assets", false),
+            "a layout added just as the pause ends"
+        );
         assert!(pause.just_resumed("cfg", false), "the notice that tells the page");
     }
 
@@ -553,7 +556,10 @@ mod tests {
         assert_eq!(kinds, ["cfg", "snap"]);
         assert_eq!(told[0]["paused"], false);
         assert_eq!(told[0]["s"]["layout"]["id"], "tkl");
-        assert!(told[0]["s"]["general"]["linkKey"].is_null(), "never the secure link's key");
+        assert!(
+            told[0]["s"]["general"]["linkKey"].is_null(),
+            "never the secure link's key"
+        );
     }
 
     #[test]

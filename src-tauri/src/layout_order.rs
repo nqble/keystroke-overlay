@@ -83,7 +83,10 @@ mod tests {
     fn a_new_installs_tray_menu_lists_the_layout_tabs_four_layouts() {
         let root = std::env::temp_dir().join(format!("ko-tray-menu-{}", std::process::id()));
         let all = crate::server::layouts(&crate::settings::Paths { root });
-        assert!(all.len() > DEFAULT_ORDER.len(), "the others wait in New layout's Built-in");
+        assert!(
+            all.len() > DEFAULT_ORDER.len(),
+            "the others wait in New layout's Built-in"
+        );
         let entries = menu_entries(&all, &crate::settings::defaults()["layout"]["order"]);
         let ids: Vec<&str> = entries.iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(ids, DEFAULT_ORDER);
