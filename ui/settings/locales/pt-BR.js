@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -584,7 +583,6 @@ export default {
     layoutLimitReached: 'O número máximo permitido de layouts é {max}. Exclua um para adicionar outro.',
     resetBodyWhatChanges:
       'Todas as opções voltam aos valores padrão. Seus layouts, predefinições, fontes e porta são mantidos.',
-    resetBodyLinkNote: 'Se o link seguro estava ativado, copie a URL do OBS para o OBS novamente.',
     manualInstall: 'Instale manualmente: baixe-o do GitHub, feche o aplicativo e, em seguida, execute-o.',
     noKeySelected: 'Nenhuma tecla selecionada',
     inspectorTip: 'Clique em uma tecla para identificá-la ou ocultá-la.',

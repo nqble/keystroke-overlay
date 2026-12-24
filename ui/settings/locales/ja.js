@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -565,7 +564,6 @@ export default {
       '{max} レイアウトは最大でこれだけの数が許可されています。1つ削除すると、別のレイアウトを追加できます。',
     resetBodyWhatChanges:
       'すべてのオプションがデフォルト設定に戻ります。レイアウト、プリセット、フォント、ポートの設定は保持されます。',
-    resetBodyLinkNote: 'セキュアリンクが有効になっていた場合は、OBSのURLを再度OBSに貼り付けてください。',
     manualInstall: '手動でインストールするには、GitHubからダウンロードし、アプリを終了してから実行してください。',
     noKeySelected: 'キーが選択されていません',
     inspectorTip: 'キーをクリックすると、ラベルを表示したり非表示にしたりできます。',

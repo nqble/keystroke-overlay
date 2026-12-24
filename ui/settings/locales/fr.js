@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -585,7 +584,6 @@ export default {
       'Le nombre maximal de dispositions autorisées est de {max}. Supprimez-en une pour en ajouter une autre.',
     resetBodyWhatChanges:
       'Toutes les options reviennent à leurs valeurs par défaut. Vos dispositions, préréglages, polices et port sont conservés.',
-    resetBodyLinkNote: "Si le lien sécurisé était activé, copiez à nouveau l'URL d'OBS dans OBS.",
     manualInstall:
       "Installez cette application manuellement : téléchargez-la depuis GitHub, fermez l'application, puis lancez-la.",
     noKeySelected: 'Aucune touche sélectionnée',

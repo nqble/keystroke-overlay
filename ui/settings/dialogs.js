@@ -184,7 +184,7 @@ export function resetDialog() {
   };
   dialog({
     title: WORDS.resetTitle,
-    body: [el('p', { textContent: TEXT.resetBodyWhatChanges }), el('p', { textContent: TEXT.resetBodyLinkNote })],
+    body: [el('p', { textContent: TEXT.resetBodyWhatChanges })],
     buttons: [
       { label: WORDS.cancel, test: 'dialog-cancel' },
       { label: WORDS.resetConfirm, test: 'dialog-reset-confirm', danger: true, run: reset },
