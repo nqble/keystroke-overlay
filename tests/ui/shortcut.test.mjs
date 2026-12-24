@@ -1,13 +1,22 @@
 // The pause shortcut's text (ui/settings/shortcut.js): what a key press becomes, and how it is shown.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shortcutFromKey, shortcutName, toggleListening } from '../../ui/settings/shortcut.js';
+import { shortcutFromKey, shortcutName, toggleListening, withPauseShortcut } from '../../ui/settings/shortcut.js';
 
 const press = (code, mods = {}) => ({ code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, ...mods });
 
 test('a key with modifiers becomes the text the app registers', () => {
   assert.equal(shortcutFromKey(press('KeyP', { ctrlKey: true, shiftKey: true })), 'Ctrl+Shift+KeyP');
   assert.equal(shortcutFromKey(press('Digit1', { altKey: true })), 'Alt+Digit1');
+});
+
+test('a new pause shortcut leaves the open settings shortcut alone', () => {
+  const saved = { enabled: false, pause: '', openSettings: 'Ctrl+Alt+Comma' };
+  assert.deepEqual(withPauseShortcut(saved, true, 'Pause'), {
+    enabled: true,
+    pause: 'Pause',
+    openSettings: 'Ctrl+Alt+Comma',
+  });
 });
 
 test('a plain letter, or Shift and a letter, is refused so it never steals typing', () => {

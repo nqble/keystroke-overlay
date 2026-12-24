@@ -50,6 +50,9 @@ export function shortcutFromKey(event) {
   return text.length <= MAX_SHORTCUT_LENGTH ? text : null;
 }
 
+/** The saved shortcuts (`settings.hotkeys`) with a new pause shortcut; the open settings shortcut stays as it is. */
+export const withPauseShortcut = (hotkeys, enabled, pause) => ({ ...hotkeys, enabled, pause });
+
 /**
  * A click on the "Choose shortcut" button: start listening for the keys, or stop if it already is. The button is asked to
  * take keyboard focus itself, because the key presses are read on it and Safari's engine (the Mac window) does not focus
