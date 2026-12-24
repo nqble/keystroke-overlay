@@ -376,6 +376,10 @@ check(
   JSON.stringify([R.settings.style.radius, R.secureLink, R.url]),
 );
 check('Reset stops the mouse input', !R.settings.inputs.mouse.enabled && R.mouseRunning === false);
+check(
+  'After a reset the window shows the switches as they are now',
+  await p.q(`document.querySelector('${byTest('mouse-switch')}').getAttribute('aria-checked') === 'false'`),
+);
 await p.invoke('set_secure_link', { enabled: false }); // the rest of the suite reads the plain address
 check('Reset keeps the layouts you made', (await api()).some((l) => l.id === keep) && R.settings.layout.id === 'tkl');
 await p.invoke('delete_layout', { id: keep });
