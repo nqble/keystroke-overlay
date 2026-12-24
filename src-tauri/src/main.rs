@@ -244,20 +244,8 @@ fn make_shared(cfg: serde_json::Value, paths: Paths, method: keyboard::Method) -
         Some(e) => debug::log(format!("keyboard input ({}) could not start: {e}", method.id())),
         None => debug::log(format!("keyboard input: {}", method.id())),
     }
-    // The mouse's buttons and wheel, only when the person turned them on (off by default; nothing runs while off).
-    if shared.settings.read().unwrap()["inputs"]["mouse"]["enabled"] == true {
-        match shared.bus.set_mouse(true) {
-            Ok(()) => debug::log("mouse input on"),
-            Err(e) => debug::log(format!("mouse input could not start: {e}")),
-        }
-    }
-    // One game controller's buttons, likewise only when turned on.
-    if shared.settings.read().unwrap()["inputs"]["gamepad"]["enabled"] == true {
-        match shared.bus.set_gamepad(true) {
-            Ok(()) => debug::log("controller input on"),
-            Err(e) => debug::log(format!("controller input could not start: {e}")),
-        }
-    }
+    // the mouse and the controller, only when the person turned them on
+    shared.bus.follow_inputs(&shared.settings.read().unwrap());
     shared
 }
 

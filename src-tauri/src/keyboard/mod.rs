@@ -414,6 +414,23 @@ impl Bus {
         Ok(())
     }
 
+    /// Start or stop the mouse and controller captures as the settings say (`inputs`, off by default; nothing runs while
+    /// off): at start-up, and after a reset. One that can't start is named in the event log.
+    pub fn follow_inputs(&self, settings: &serde_json::Value) {
+        let wanted = |input: &str| settings["inputs"][input]["enabled"] == true;
+        let changes = [
+            ("mouse", wanted("mouse"), self.set_mouse(wanted("mouse"))),
+            ("controller", wanted("gamepad"), self.set_gamepad(wanted("gamepad"))),
+        ];
+        for (name, on, result) in changes {
+            match result {
+                Ok(()) if on => crate::debug::log(format!("{name} input on")),
+                Ok(()) => {}
+                Err(problem) => crate::debug::log(format!("{name} input could not start: {problem}")),
+            }
+        }
+    }
+
     fn gamepad_output(&self) -> crate::gamepad::Output {
         crate::gamepad::Output {
             keys: self.ev_tx.clone(),
@@ -544,10 +561,11 @@ pub fn start(method: Method) -> Arc<Bus> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn test_bus() -> Bus {
+    /// A Bus with no capture running (also used by the tests in server.rs).
+    pub(crate) fn test_bus() -> Bus {
         test_bus_with_stream().0
     }
 
@@ -728,6 +746,23 @@ mod tests {
             .collect();
         released.sort_unstable();
         assert_eq!(released, ["MouseBack", "MouseLeft"]);
+    }
+
+    #[test]
+    fn after_a_reset_the_mouse_and_controller_are_off_and_let_go_of_their_buttons() {
+        let (bus, stream) = test_bus_with_stream();
+        #[cfg(windows)] // the systems' captures need a desktop; this one only registers a hidden window
+        bus.set_mouse(true).unwrap();
+        for code in ["MouseLeft", "PadA", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        bus.follow_inputs(&crate::settings::defaults());
+        assert!(!bus.mouse_running());
+        assert!(!bus.gamepad_running());
+        let released = stream.try_iter().filter(|event| !event.down).map(|event| event.code);
+        let mut released: Vec<&str> = released.collect();
+        released.sort_unstable();
+        assert_eq!(released, ["MouseLeft", "PadA"]);
     }
 
     #[test]

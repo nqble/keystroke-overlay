@@ -10,7 +10,6 @@ export default {
   shared: {
     layoutLimitReached: '{max} layouts is the most allowed. Delete one to add another.',
     resetBodyWhatChanges: 'Every option goes back to its default. Your layouts, presets, fonts and port are kept.',
-    resetBodyLinkNote: 'If the secure link was on, copy the OBS URL into OBS again.',
     manualInstall: 'Install this one by hand: download it from GitHub, quit the app, then run it.',
     noKeySelected: 'No key selected',
     inspectorTip: 'Click a key to label or hide it.',

@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -584,7 +583,6 @@ export default {
     layoutLimitReached: 'Se permite un máximo de {max} diseños. Elimine uno para añadir otro.',
     resetBodyWhatChanges:
       'Todas las opciones vuelven a sus valores predeterminados. Se conservan sus diseños, preajustes, fuentes y puerto.',
-    resetBodyLinkNote: 'Si el enlace seguro estaba activado, vuelva a copiar la URL de OBS en OBS.',
     manualInstall: 'Instálela manualmente: descárguela de GitHub, cierre la aplicación y, a continuación, ejecútela.',
     noKeySelected: 'No hay ninguna tecla seleccionada',
     inspectorTip: 'Haga clic en una tecla para etiquetarla u ocultarla.',

@@ -233,6 +233,11 @@
     save_settings: ({ settings: saved }) => {
       settings = saved;
     },
+    reset_settings: async () => {
+      settings = structuredClone((await loaded)[0]);
+      setTimeout(() => emit('settings-changed'));
+      return `http://127.0.0.1:${window.__SANDBOX_OVERLAY_PORT__}/`;
+    },
     copy_text: ({ text }) => {
       window.__sandbox.copied = text;
     },

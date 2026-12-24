@@ -54,6 +54,9 @@ const PAUSE_SLOT: usize = 0x1FF;
 /// Keys that arrive with scancode 0 (F13-F24 sent by mouse software) have no scancode to tell them apart, so they get
 /// a slot by virtual key instead: 0x200-0x2FF.
 const NO_SCANCODE_SLOTS: usize = 0x200;
+/// The scancode of the left Control that Windows makes up in front of AltGr, on keyboard layouts that have an AltGr key
+/// (German, French, Spanish…). Nobody pressed it, so it must not light: a real left Control has scancode 0x1D.
+const ALTGR_FAKE_CONTROL: u32 = 0x21D;
 /// How many slots the table has: every range above.
 const SLOT_COUNT: usize = 0x300;
 
@@ -100,6 +103,9 @@ impl KeyTracker {
     ) {
         // Fake shift scancodes Windows injects around extended keys: ignore.
         if extended && (scancode == 0x2A || scancode == 0x36) {
+            return;
+        }
+        if scancode == ALTGR_FAKE_CONTROL {
             return;
         }
         let Some(name) = code_name(virtual_key, scancode, extended) else {
@@ -302,6 +308,21 @@ mod tests {
             vec![(true, "ShiftRight"), (false, "ShiftRight")]
         );
         assert!(run(&[(0, fake, true), (0, fake, false)]).is_empty());
+    }
+    #[test]
+    fn altgr_does_not_light_left_control() {
+        // Layouts with AltGr: Windows sends the hook a made-up left Control (scancode 0x21D) before the right Alt
+        let made_up_control = (0xA2, 0x21D, false);
+        let alt_gr = (0xA5, 0x38, true);
+        assert_eq!(
+            run(&[
+                (0, made_up_control, true),
+                (0, alt_gr, true),
+                (0, made_up_control, false),
+                (0, alt_gr, false)
+            ]),
+            vec![(true, "AltRight"), (false, "AltRight")]
+        );
     }
     #[test]
     fn printscreen_release_only_shows_as_a_tap() {
