@@ -5,6 +5,9 @@
     "fr": "Manette",
     "pt-BR": "Controle"
   },
+  "controller": {
+    "pt-BR": "controle"
+  },
   "Input Monitoring": {
     "es": "Monitorización de los dispositivos de entrada",
     "pt-BR": "Monitoração de Entrada",

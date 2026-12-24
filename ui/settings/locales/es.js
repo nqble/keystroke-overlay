@@ -633,7 +633,7 @@ export default {
   },
   eyeButton: {
     button: 'Lo que muestra la superposición',
-    show: { keyboard: 'Mostrar el teclado', mouse: 'Mostrar el ratón', controller: 'Mostrar el controlador' },
+    show: { keyboard: 'Mostrar el teclado', mouse: 'Mostrar el ratón', controller: 'Mostrar el mando' },
   },
   githubLink: { name: 'Keystroke Overlay en GitHub' },
   general: {
@@ -1203,7 +1203,7 @@ export default {
     show: 'Mostrar',
     keyboard: 'Teclado',
     mouse: 'Ratón',
-    controller: 'Controlador',
+    controller: 'Mando',
     layout: 'Disposición',
     restart: 'Reiniciar el servidor',
     quit: 'Salir',
