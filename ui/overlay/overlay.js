@@ -8,6 +8,7 @@ import { sceneView, watchObs } from '/overlay/obs-source.js';
 import { structureKey } from '/overlay/structure.js';
 import { hiddenInputsOf, inputKind } from '/overlay/input-kinds.js';
 import { drawDevice } from '/overlay/devices.js';
+import { createConfigReads } from '/overlay/config-reads.js';
 import { analogMarks, createAnalogParts } from '/overlay/analog.js';
 import { createLitElements } from '/overlay/lit-elements.js';
 import { createTaps } from '/overlay/taps.js';
@@ -69,6 +70,7 @@ const analogParts = createAnalogParts(); // sticks and triggers of a drawn contr
 const held = new Set(); // codes currently down (kept across rebuilds)
 // A key that goes down and up in the same moment (a wheel notch, PrintScreen) still shows for MIN_TAP_MS (taps.js).
 const taps = createTaps((code, down) => keyEls.light(code, down));
+const configReads = createConfigReads(); // so an older answer never undoes newer settings (config-reads.js)
 
 // ------------------------------------------------------------ module loading
 async function loadModules() {
@@ -377,12 +379,18 @@ async function loadFonts() {
   // Ensure custom fonts are ready before measuring/painting.
   await Promise.all(fontFiles.map((f) => document.fonts.load(`16px "${f.replace(/\.[^.]+$/, '')}"`).catch(() => {})));
 }
+/** Read the settings, layouts and fonts again, and redraw. */
 async function refresh() {
+  const read = configReads.start();
   const [cfg, ly] = await Promise.all([getJson('/api/config'), getJson('/api/layouts')]);
+  if (!read.isLatest()) return;
   layouts = ly;
   await loadFonts();
-  apply(cfg.settings);
-  setPaused(!!cfg.paused);
+  if (!read.isLatest()) return;
+  if (read.settingsAreNewest()) {
+    apply(cfg.settings);
+    setPaused(!!cfg.paused);
+  } else apply(settings); // newer ones came meanwhile: keep them, and draw them with the new layouts
 }
 
 let ws,
@@ -403,6 +411,7 @@ function connect() {
     // settings arrive inline: no HTTP round trips
     else if (message.t === 'cfg') {
       if (message.s) {
+        configReads.sent();
         apply(message.s);
         setPaused(!!message.paused);
       } else refresh();
@@ -421,8 +430,10 @@ if (PREVIEW) {
   addEventListener('message', async (messageEvent) => {
     if (messageEvent.source !== parent || !isSettingsWindow(messageEvent.origin)) return;
     const message = messageEvent.data || {};
-    if (message.type === 'cfg') apply(message.settings);
-    else if (message.type === 'refresh') await refresh();
+    if (message.type === 'cfg') {
+      configReads.sent();
+      apply(message.settings);
+    } else if (message.type === 'refresh') await refresh();
     else if (message.type === 'getRegistry') {
       parent.postMessage(
         {
