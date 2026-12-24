@@ -544,10 +544,11 @@ pub fn start(method: Method) -> Arc<Bus> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn test_bus() -> Bus {
+    /// A Bus with no capture running (also used by the tests in server.rs).
+    pub(crate) fn test_bus() -> Bus {
         test_bus_with_stream().0
     }
 

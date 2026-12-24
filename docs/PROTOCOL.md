@@ -42,12 +42,12 @@ Every message is one JSON object in a text frame with a type field `t`.
 
 | Message | Meaning |
 |---|---|
-| `{"t":"snap","down":["KeyW","ShiftLeft"],"analog":[]}` | Full state: exactly the keys held down right now, and in `analog` the controller sticks and triggers not at rest (each an `a` message as below; a missing or empty list means all at rest). Sent first on connect, and again to resynchronize after a client falls behind. Replace your state with it. |
+| `{"t":"snap","down":["KeyW","ShiftLeft"],"analog":[]}` | Full state: exactly the keys held down right now, and in `analog` the controller sticks and triggers not at rest (each an `a` message as below; a missing or empty list means all at rest). Sent on connect, right after a `cfg`, and again to resynchronize after a client falls behind. Replace your state with it. |
 | `{"t":"d","k":"KeyW"}` | Key **down**. |
 | `{"t":"u","k":"KeyW"}` | Key **up**. |
 | `{"t":"a","k":"PadStickL","x":0.42,"y":-1}` | A controller stick moved: `x` and `y` from -1 to 1, right and down positive. `PadStickL` or `PadStickR`. |
 | `{"t":"a","k":"PadRT","v":0.8}` | A controller trigger moved: `v` from 0 (at rest) to 1. `PadLT` or `PadRT`. Past half way the trigger is also held, as a `d` for its name. |
-| `{"t":"cfg","s":<public settings>,"paused":false}` | Settings changed (or the pause state changed). Redraw. |
+| `{"t":"cfg","s":<public settings>,"paused":false}` | The settings and the pause state: sent first on connect, and again each time one of them changes. Redraw. |
 | `{"t":"assets"}` | Fonts, layouts or modules changed. Re-fetch `/api/layouts`, `/api/modules`, `/api/fonts`. |
 
 Key names follow the browser's `KeyboardEvent.code` (for example `KeyW`, `Digit1`, `ShiftLeft`, `ControlRight`, `Space`,

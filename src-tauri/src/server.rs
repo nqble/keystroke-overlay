@@ -408,6 +408,12 @@ fn snapshot(st: &St) -> Message {
     )
 }
 
+/// What a page is told as it connects: the settings and the pause state, then the keys held. OBS keeps its page open while
+/// the app restarts, so the page may have missed a change; a page still paused from before would also ignore the `snap`.
+fn welcome(st: &St) -> [Message; 2] {
+    [cfg_msg(st, "cfg"), snapshot(st)]
+}
+
 /// One task per connected overlay. Sleeps until a key event/config change.
 async fn client(mut sock: WebSocket, st: St, counted: bool) {
     let _overlay_count = counted.then(|| OverlayCount::start(&st.shared.overlays));
@@ -417,8 +423,10 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
     let mut cfg = st.shared.cfg_tx.subscribe();
     let mut shutdown = st.sd.clone();
     let mut pause = PauseWatch::new(st.shared.bus.paused.load(Ordering::Relaxed));
-    if sock.send(snapshot(&st)).await.is_err() {
-        return;
+    for message in welcome(&st) {
+        if sock.send(message).await.is_err() {
+            return;
+        }
     }
     loop {
         let mut resumed = false;
@@ -505,6 +513,40 @@ mod tests {
             PauseWatch::new(true).just_resumed(false),
             "connected while paused, then resumed"
         );
+    }
+
+    /// A server state with no capture running and these settings.
+    fn test_state(settings: Value) -> St {
+        let shared = Shared {
+            bus: Arc::new(crate::keyboard::tests::test_bus()),
+            settings: RwLock::new(settings),
+            paths: Paths {
+                root: std::env::temp_dir(),
+            },
+            cfg_tx: broadcast::channel(8).0,
+            overlays: watch::channel(0).0,
+        };
+        St {
+            shared: Arc::new(shared),
+            port: 7878,
+            sd: watch::channel(false).1,
+        }
+    }
+
+    #[test]
+    fn a_page_that_connects_hears_the_settings_and_the_pause_state_before_the_held_keys() {
+        // OBS keeps its page open while the app restarts: what changed meanwhile (a pause ends with the app) must reach
+        // it, and before the `snap`, which a page that still thinks it is paused would ignore.
+        let st = test_state(crate::settings::defaults());
+        let told: Vec<Value> = welcome(&st)
+            .iter()
+            .map(|message| serde_json::from_str(message.to_text().unwrap()).unwrap())
+            .collect();
+        let kinds: Vec<&Value> = told.iter().map(|message| &message["t"]).collect();
+        assert_eq!(kinds, ["cfg", "snap"]);
+        assert_eq!(told[0]["paused"], false);
+        assert_eq!(told[0]["s"]["layout"]["id"], "tkl");
+        assert!(told[0]["s"]["general"]["linkKey"].is_null(), "never the secure link's key");
     }
 
     #[test]
