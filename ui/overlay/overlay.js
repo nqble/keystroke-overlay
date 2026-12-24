@@ -9,6 +9,7 @@ import { structureKey } from '/overlay/structure.js';
 import { hiddenInputsOf, inputKind } from '/overlay/input-kinds.js';
 import { drawDevice } from '/overlay/devices.js';
 import { createConfigReads } from '/overlay/config-reads.js';
+import { createMissingLayouts } from '/overlay/missing-layouts.js';
 import { analogMarks, createAnalogParts } from '/overlay/analog.js';
 import { createLitElements } from '/overlay/lit-elements.js';
 import { createTaps } from '/overlay/taps.js';
@@ -307,13 +308,10 @@ function placeStage() {
 }
 addEventListener('resize', placeStage);
 
-// the layout id we already re-read the layout list for (so an id that truly does not exist cannot loop)
-let reloadedFor = '';
+const missingLayouts = createMissingLayouts();
 /** A layout we should draw is not in our list: it was created or imported after we loaded. Re-read the list (once per id). */
 function reloadIfMissing(id) {
-  if (!id || layouts.some((l) => l.id === id) || reloadedFor === id) return;
-  reloadedFor = id;
-  refresh();
+  if (missingLayouts.mustReadAgain(id, layouts)) refresh();
 }
 function apply(nextSettings) {
   settings = nextSettings;
