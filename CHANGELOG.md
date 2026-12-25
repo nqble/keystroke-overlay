@@ -3,6 +3,14 @@
 All notable changes. Newest first. Performance numbers compare each release with the one before, measured in the same
 run of `tests/bench/run.mjs` on one PC; numbers from different entries come from different runs and aren't comparable.
 
+## v2.4.1 — your mouse, on any layout
+
+### ✨ New
+- **Add a mouse to any layout.** Until now only WASD + mouse had one. In the Keys tab, choose **Add → Mouse**: it appears next to your keys, on built-in layouts and your own, and lights up right away (**Show my mouse** turns on by itself). Drag it where you want it, resize it or pick its shape; **Delete** takes it off again.
+
+### 🧰 Under the hood
+- **A security update** of the library that reads settings and layout files (serde_json 1.0.157).
+
 ## v2.4.0 — your mouse's real shape, new themes and animations
 
 ### ✨ New

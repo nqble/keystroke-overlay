@@ -8,7 +8,7 @@ import { MenuButton } from '../blocks.js';
 import { html } from '../html.js';
 import { showMenu } from '../menu.js';
 import { placeKeys } from '../editor/places.js';
-import { isCustom, viewProf } from '../profiles.js';
+import { isCustom, viewProf, withAddedDevices } from '../profiles.js';
 import { turnedBounds } from './keys-turn.js';
 import { words } from '../words.js';
 
@@ -67,7 +67,7 @@ export function LayoutPicture({ keys, labels = false, marked = null }) {
 /** The layout's keys as the person has edited them (hidden keys left out, moved, resized and turned ones where they are). */
 function editedKeys(layout) {
   const profile = viewProf(layout.id);
-  return placeKeys(layout, profile)
+  return placeKeys(withAddedDevices(layout), profile)
     .filter((placed) => !profile.disabledKeys.includes(placed.key.code))
     .map(({ key, x, y, w, h, r }) => ({ code: key.code, x, y, w, h, r }));
 }

@@ -1,10 +1,10 @@
 # Proposal: drawn devices (a mouse and a controller on the overlay)
 
 Status: **Mostly built** (approved 2026-10-31). Built: the `device` entry, the mouse and controller drawings and their
-Shapes in the Keys tab (docs/EXTENDING.md §4), the eye button, `hiddenInputs` and the tray's Show menu, and mouse and
-controller capture on Windows, Linux and macOS. The switches are two cards in General, **Mouse** and **Controller**, not one
-Inputs card. **Not built:** Keys → Add ▾, which turns the input on by itself; until then a device comes with a built-in
-layout (WASD + mouse, Controller).
+Shapes in the Keys tab (docs/EXTENDING.md §4), the eye button, `hiddenInputs` and the tray's Show menu, mouse and
+controller capture on Windows, Linux and macOS, and Keys → Add ▾ → Mouse, which turns the input on by itself. The switches are two cards in General, **Mouse** and **Controller**, not one
+Inputs card.
+**Not built:** Add ▾ → Controller; until then a controller comes with the built-in Controller layout.
 
 The overlay shows a keyboard as keys. A mouse or a game controller looks wrong as a row of square keys, so this plan
 draws them as the device itself: a picture of a mouse or a controller with each button, the wheel, the sticks and the
@@ -89,8 +89,10 @@ choice lists it; docs/EXTENDING.md §4):
 - A new **Add ▾** button in the Keys tab toolbar, with **Mouse** and **Controller**.
 - It places the device to the right of the keys (or at the top-left of an empty board) at its default size, selects it
   and shows it in the inspector.
-- A device the layout already has is shown as added (checked) and can't be added twice.
-- Adding one turns its input on when it is off, with a short message: "Mouse input turned on." Removing the device
+- A device that already shows on the layout can't be added twice (its line is grayed out); a hidden one shows again.
+- It is saved with the layout's edits (`addedDevices`, docs/FILE-FORMATS.md), not in the layout file, so built-in
+  layouts can have one too.
+- Adding one turns its input on when it is off, with a short message: "Show my mouse is on now." Removing the device
   (Delete, as for a key) leaves the input as it is.
 
 ### General → Inputs

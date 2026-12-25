@@ -211,6 +211,7 @@ Rules:
 | `key-status`, `key-readout` | The moved / hidden / overlap line at the right of the toolbar, the label shown while dragging or resizing |
 | `keys-shortcut-hint` | The one-line hint and shortcut key caps under the editor |
 | `keys-tidy` | The toolbar's Close gaps button |
+| `keys-add-menu`, `keys-add-mouse` | The Add ▾ menu: its button, and Mouse |
 | `keys-reset-menu`, `keys-put-selected-back`, `keys-reset-positions`, `keys-enable-all`, `keys-reset-labels`, `keys-revert`, `dialog-reset-layout-confirm` | The Reset ▾ menu: its button, its items in order, and the confirm button of "Reset this layout completely" |
 | `layout-style`, `layout-style-shape`, `layout-style-grid` | The Layout style switch (Keyboard shape \| Even grid) |
 | `key-inspector-empty` | The inspector while nothing is selected |

@@ -162,7 +162,7 @@ pub(crate) fn is_key_code(code: &str) -> bool {
 /// One key of a layout file from outside, cleaned: its code, x and y (limited to MIN_POSITION..MAX_POSITION), w and h
 /// when given (limited to MIN_KEY_WIDTH..MAX_KEY_WIDTH), all rounded to 2 decimals, and its label cut to
 /// MAX_LABEL_LENGTH characters. None when the code or the place is missing or broken.
-fn clean_layout_key(raw_key: &Value) -> Option<Value> {
+pub(crate) fn clean_layout_key(raw_key: &Value) -> Option<Value> {
     let code = raw_key["code"].as_str().filter(|code| is_key_code(code))?;
     let finite = |field: &str| raw_key[field].as_f64().filter(|n| n.is_finite());
     let place = |units: f64| round_to_hundredths(units.clamp(MIN_POSITION, MAX_POSITION));
@@ -185,7 +185,7 @@ fn clean_layout_key(raw_key: &Value) -> Option<Value> {
 }
 
 /// The block names a drawn device may have (docs/proposals/drawn-devices.md). No capture method produces them.
-const DEVICE_CODES: [&str; 2] = ["Mouse", "Controller"];
+pub(crate) const DEVICE_CODES: [&str; 2] = ["Mouse", "Controller"];
 
 /// A drawn device's drawing (`ui/overlay/devices/<drawing>.svg`), kept only on a Mouse or Controller block and only as a
 /// short lower-case name, so it can only ever name a file in that folder. The overlay draws the device's own drawing
@@ -247,7 +247,7 @@ pub fn clean_profiles(raw_profiles: &Value) -> Value {
             if !hidden_inputs.is_empty() {
                 cleaned.insert("hiddenInputs".into(), Value::Array(hidden_inputs));
             }
-            // the drawn devices' shapes and extra buttons' keys (device_keys.rs); written only when chosen
+            // the drawn devices' shapes, extra buttons' keys and added devices (device_keys.rs); written only when chosen
             crate::device_keys::add_device_choices(&mut cleaned, profile);
             // "shape" is the default style and is not written; only a chosen "grid" is
             if profile.get("layoutStyle").and_then(Value::as_str) == Some("grid") {
