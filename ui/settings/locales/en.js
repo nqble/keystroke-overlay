@@ -10,7 +10,6 @@ export default {
   shared: {
     layoutLimitReached: '{max} layouts is the most allowed. Delete one to add another.',
     resetBodyWhatChanges: 'Every option goes back to its default. Your layouts, presets, fonts and port are kept.',
-    resetBodyLinkNote: 'If the secure link was on, copy the OBS URL into OBS again.',
     manualInstall: 'Install this one by hand: download it from GitHub, quit the app, then run it.',
     noKeySelected: 'No key selected',
     inspectorTip: 'Click a key to label or hide it.',
@@ -141,6 +140,12 @@ export default {
     title: 'Mouse',
     switch: 'Show my mouse',
     note: 'Clicks and the wheel, in layouts with a mouse (Keys tab → Add puts one on any layout). The app never sees where your pointer is.',
+  },
+  // the General tab: general-gamepad.js (ui/settings/tabs/)
+  generalGamepad: {
+    title: 'Controller',
+    switch: 'Show my controller',
+    note: 'Buttons of one game controller, named as on an Xbox controller, in layouts with a controller (add Controller from Built-in in New layout on the Layout tab).',
   },
 
   // the General tab: general-obs-scenes.js (ui/settings/tabs/)

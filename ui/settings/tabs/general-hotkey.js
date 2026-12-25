@@ -8,7 +8,7 @@ import { Note, Section, Switch } from '../blocks.js';
 import { invoke, toast } from '../helpers.js';
 import { html, useState } from '../html.js';
 import { platform, settings } from '../state.js';
-import { shortcutFromKey, shortcutName, toggleListening } from '../shortcut.js';
+import { shortcutFromKey, shortcutName, toggleListening, withPauseShortcut } from '../shortcut.js';
 import { systemWord } from '../system-words.js';
 import { words } from '../words.js';
 
@@ -36,7 +36,7 @@ export function PauseShortcut() {
   const save = async (wantEnabled, wantShortcut) => {
     try {
       await invoke('set_pause_hotkey', { enabled: wantEnabled, shortcut: wantShortcut });
-      settings.hotkeys = { enabled: wantEnabled, pause: wantShortcut };
+      settings.hotkeys = withPauseShortcut(settings.hotkeys, wantEnabled, wantShortcut);
       setEnabled(wantEnabled);
       setShortcut(wantShortcut);
       if (wantEnabled && wantShortcut) toast(WORDS.saved(shortcutName(wantShortcut, platform)));

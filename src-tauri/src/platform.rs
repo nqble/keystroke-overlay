@@ -3,7 +3,6 @@
 
 use std::path::Path;
 use tauri::image::Image;
-use tauri::tray::TrayIcon;
 use tauri::{AppHandle, WebviewWindowBuilder};
 
 /// macOS: where the red / yellow / green window buttons sit (from the window's top left), so they line up with the
@@ -83,27 +82,13 @@ pub fn lock_browser_features(window: &tauri::WebviewWindow) {
 pub fn lock_browser_features(_window: &tauri::WebviewWindow) {}
 
 /// The tray icon when there is nothing to report. On macOS a monochrome "template" picture that the menu bar tints for
-/// light and dark; everywhere else the app icon, which keeps its colors.
+/// light and dark (set with Tauri's `icon_templated`); everywhere else the app icon, which keeps its colors.
 pub fn tray_icon(app_icon: &Image<'_>) -> Image<'static> {
     #[cfg(target_os = "macos")]
     if let Ok(template) = Image::from_bytes(include_bytes!("../icons/tray-template.png")) {
         return template;
     }
     Image::new_owned(app_icon.rgba().to_vec(), app_icon.width(), app_icon.height())
-}
-
-/// Is the resting tray icon a template (see `tray_icon`)? Only macOS has them.
-pub fn tray_icon_is_template() -> bool {
-    cfg!(target_os = "macos")
-}
-
-/// Switch the tray icon between template and colored: the orange update dot needs color, so while it shows the icon
-/// is not a template. Does nothing off macOS.
-pub fn set_tray_icon_template(tray: &TrayIcon, template: bool) {
-    #[cfg(target_os = "macos")]
-    let _ = tray.set_icon_as_template(template);
-    #[cfg(not(target_os = "macos"))]
-    let _ = (tray, template);
 }
 
 /// Where the running app's `.app` folder is, from the program's own path (`.../Keystroke Overlay.app/Contents/MacOS/name`).

@@ -1,9 +1,11 @@
 # Proposal: the settings window in other languages
 
-Status: **Approved, being built**: step 1 done (every text the window shows is in `ui/settings/locales/en.js`, but for
+Status: **Built**: the window and the tray come in Spanish, Portuguese (Brazil), German, French, Japanese and Simplified
+Chinese (v2.2.0) and Traditional Chinese (v2.3.0) besides English; how to add or redo one is in
+[TRANSLATIONS.md](../TRANSLATIONS.md). This plan stays for its reasoning until the maintainer deletes it. How it went: step 1 done (every text the window shows is in `ui/settings/locales/en.js`, but for
 the few listed under Costs); step 2 built (`start.js`, General → Appearance → Language, and the tray's words, saved with the
 settings: `tray_words.rs`). Step 3 built (`npm run translate`,
-`docs/TRANSLATIONS.md`). Next: step 4, the first six languages, run on the maintainer's computer with the keys. First languages chosen by the maintainer: Spanish, Portuguese (Brazil),
+`docs/TRANSLATIONS.md`). Step 4, the first languages, done. They were chosen by the maintainer: Spanish, Portuguese (Brazil),
 German, French and Japanese (DeepL), Simplified Chinese (Index-Translate; the maintainer's choice, 2026-11-10, after
 Microsoft Translator, which takes no context, got short words wrong). Translations come from translation services, mixed per language (DeepL,
 Microsoft Translator, Index-Translate), with Microsoft's terminology as the glossary (the maintainer's choice,

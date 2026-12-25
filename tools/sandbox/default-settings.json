@@ -60,6 +60,9 @@
   "inputs": {
     "mouse": {
       "enabled": false
+    },
+    "gamepad": {
+      "enabled": false
     }
   },
   "animation": {

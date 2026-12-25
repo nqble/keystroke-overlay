@@ -16,7 +16,7 @@ export const NET =
  */
 export const UI_SOCKET = /\bwss?:\/\/(?!\$\{location\.host\})/;
 
-/** Anything that writes a file. Never allowed in keyboard/, mouse/ or server.rs. */
+/** Anything that writes a file. Never allowed in keyboard/, mouse/, gamepad/ or server.rs. */
 export const WRITE =
   /\b(fs::write|fs::copy|fs::rename|fs::create_dir(?:_all)?|File::create|File::options|OpenOptions|tokio::fs|write_all)\b/;
 
@@ -36,8 +36,8 @@ export const MAC_ACTIVE =
 export const LINUX_ACTIVE = /\.grab\s*\(|RawDevice::open|Device::open|\bVirtualDevice\w*|\buinput\b|\.send_events\s*\(/;
 
 /**
- * The input-device library. Allowed only in src-tauri/src/keyboard/linux_devices.rs and
- * src-tauri/src/mouse/linux_devices.rs, which open devices read-only.
+ * The input-device library. Allowed only in the `linux_devices.rs` files of src-tauri/src/keyboard/, mouse/ and gamepad/,
+ * which open devices read-only.
  */
 export const LINUX_DEVICES = /\bevdev::/;
 
@@ -59,6 +59,36 @@ export const POINTER_POSITION =
  * sticks use the absolute axes.
  */
 export const MOUSE_MOVEMENT_CODES = /\b(REL_X|REL_Y|ABS_X|ABS_Y)\b/;
+
+/**
+ * Sending anything to a game controller: XInput's rumble call (`XInputSetState`), the Linux force-feedback upload
+ * (`EVIOCSFF`) and the input-device library's force-feedback methods, on macOS GameController's haptics, light, player
+ * number (shown on a controller's lights) and motion sensors (switched on in the controller), and macOS's HID calls that
+ * write to a device: output and feature reports, element values, properties and transactions. The controller input only
+ * reads buttons, sticks and triggers (docs/proposals/controllers.md), so none of this is allowed anywhere in the app's
+ * Rust code.
+ */
+export const CONTROLLER_SEND =
+  /\b(XInputSetState|EVIOCSFF|XINPUT_VIBRATION|upload_ff_effect|set_ff_gain|set_ff_autocenter|setPlayerIndex|GCDeviceHaptics|createEngineWithLocality|GCDeviceLight|setSensorsActive|IOHIDDeviceSetReport\w*|IOHIDDeviceSetValue\w*|IOHIDDeviceSetProperty|IOHIDElementSetProperty|IOHIDManagerSetProperty|IOHIDTransaction\w*)\b|\.(haptics|light)\s*\(/;
+
+/**
+ * Reading more of a game controller than its buttons, sticks and triggers: through macOS's GameController its name and
+ * kind, battery and motion sensors; through macOS's HID its name, maker, serial number or battery (the property keys by
+ * their C names and by their text), or a report asked of the device (`IOHIDDeviceGetReport`, which reads feature
+ * reports such as a battery level). PRIVACY.md: never a controller's name, serial, battery or motion. The HID fallback
+ * reads a controller's VendorID and ProductID only, to pick its button map. Not allowed anywhere in the app's Rust code.
+ */
+export const CONTROLLER_DETAILS =
+  /\b(vendorName|productCategory|GCDeviceBattery|batteryLevel|batteryState|GCMotion|kIOHIDProductKey|kIOHIDManufacturerKey|kIOHIDSerialNumberKey|IOHIDDeviceGetReport\w*)\b|\.(battery|motion)\s*\(|"(Product|Manufacturer|SerialNumber|BatteryPercent)"/;
+
+/**
+ * Opening a HID device on macOS any other way than shared. Seizing a controller (`kIOHIDOptionsTypeSeizeDevice`) takes
+ * its input away from every other app, games included. So the seize option is refused by name, every call that opens a
+ * HID manager or device must pass the `OPEN_SHARED` constant (kIOHIDOptionsTypeNone), and that constant must be 0. A
+ * line that declares the function (`fn IOHIDManagerOpen(`) is not a call. Not allowed anywhere in the app's Rust code.
+ */
+export const HID_SEIZE =
+  /kIOHIDOptionsTypeSeizeDevice|(?<!fn\s+)\bIOHID(?:Manager|Device)Open\s*\((?![^)]*\bOPEN_SHARED\b)|\bconst\s+OPEN_SHARED\s*:\s*\w+\s*=(?!\s*0\s*;)/;
 
 /** Logging and printing: a log line is how keystrokes usually leak. Never allowed. */
 export const LOG = /\b(println!|eprintln!|print!|eprint!|dbg!|log::|tracing::|env_logger)/;

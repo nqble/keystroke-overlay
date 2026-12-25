@@ -1,0 +1,56 @@
+name: Key filter proofs
+
+# Runs the Kani proofs of the key filters: that no series of key events can leave a key stuck or shown wrongly. What they
+# prove and how they work: tests/README.md, "Proofs of the key filters".
+#
+# Only when the filters, the proofs or this file change, because it takes several minutes and nothing else can break them.
+# Also on demand: GitHub -> Actions -> "Key filter proofs" -> Run workflow. One Linux machine checks the filters of all
+# three systems.
+
+on:
+  pull_request:
+    paths: &filter_paths
+      - src-tauri/src/keyboard/mod.rs # KeyEvent, which every filter makes
+      - src-tauri/src/keyboard/linux_keys.rs
+      - src-tauri/src/keyboard/linux_keys/**
+      - src-tauri/src/keyboard/macos_keys.rs
+      - src-tauri/src/keyboard/macos_keys/**
+      - src-tauri/src/keyboard/tracker.rs
+      - src-tauri/src/keyboard/tracker/**
+      - src-tauri/src/keyboard/keymap.rs
+      - src-tauri/src/keyboard/keymap/**
+      - src-tauri/src/keyboard/proof_overlay.rs
+      - .github/workflows/proofs.yml
+  push:
+    branches: [main, 'v*-dev']
+    paths: *filter_paths
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run it replaces; runs on main and the release branches always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  KANI_VERSION: 0.69.0 # the version the proofs were written with (tests/README.md names it too)
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Linux libraries for the app window and tray
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Install Kani
+        run: |
+          cargo install --locked kani-verifier --version "$KANI_VERSION"
+          cargo kani setup
+      - name: Prove the key filters
+        run: cargo kani --manifest-path src-tauri/Cargo.toml -j 4 --output-format=terse

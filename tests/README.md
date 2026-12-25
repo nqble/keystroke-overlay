@@ -10,6 +10,58 @@ The layers, from quick to thorough:
 | `npm test` | Rust unit tests + `test:ui` + the privacy and every-system checks. The Rust tests cover (settings migration/validation, key naming, key tracking, Raw Input decoding, update URLs, release notes, **hostile-input tests** that feed thousands of corrupted settings and layout files to the cleaning code, secure-link key checks) + `npm run test:ui` + the privacy check | ~1 min | ~1 GB build cache in `src-tauri/target` |
 | `npm run test:e2e` | **End to end:** builds a throwaway copy of the app, drives its real settings window, injects real key presses, runs a real signed update download | ~5–8 min | ~4 GB **temporary, deleted when it finishes** |
 
+## Proofs of the key filters (optional)
+
+The filters between the keyboard and the overlay (`KeyFilter` for Linux, `MacKeyFilter` for macOS, `KeyTracker` for Windows)
+also have proofs, made with [Kani](https://github.com/model-checking/kani). A test tries the events someone thought of;
+Kani tries every one within the limits below, or shows where a rule breaks. You don't need this to contribute: `npm test`
+does not run the proofs. GitHub runs them (`.github/workflows/proofs.yml`) on a pull request that changes a filter or its
+proofs, and again when that reaches `main`. To run them yourself:
+
+```bash
+cargo install --locked kani-verifier && cargo kani setup                  # once; about 2 GB, on Linux or macOS (not Windows)
+cargo kani --manifest-path src-tauri/Cargo.toml -j 4 --output-format=terse      # all of them
+cargo kani --manifest-path src-tauri/Cargo.toml --harness linux_keys::proofs    # one filter, or one proof
+```
+
+All of them take about 6 minutes with four at a time (`-j 4`), plus 2 for the first build, and about 9 GB of memory (up to
+4 GB each). The filters of all three systems are checked on either one. The proofs need the same Linux packages as the app
+([CROSS-PLATFORM.md](../docs/CROSS-PLATFORM.md)). They were written with Kani 0.69.0, the version
+`proofs.yml` installs; it is a tool you install, not a dependency, and nothing in the app or its build uses it.
+
+**Where they are:** `proofs.rs` in `src-tauri/src/keyboard/linux_keys/`, `macos_keys/`, `tracker/` (with `setup.rs`) and
+`keymap/`, plus the pretend overlay they share, `keyboard/proof_overlay.rs`. All of it is behind `#[cfg(kani)]`, so it is
+never in the app. The settings are at the end of `src-tauri/Cargo.toml`.
+
+**What they prove**, for two keys and two keyboards (macOS doesn't say which keyboard a key is on):
+
+- A keyboard never holds a key twice, and what is held is exactly what should be. On Windows, the table of slots and the
+  list of held slots always agree.
+- The overlay sees each key go down, up, down, up: never two presses or two releases in a row, never a release first. A key
+  held on two keyboards goes down with the first and up with the last.
+- Unplugging a keyboard (Linux, Windows) or letting go of everything (macOS) leaves nothing held there, and releases each
+  key once, only if no other keyboard holds it.
+- A key that macOS says is up doesn't stay held past the next event, whichever key that is of. On Windows, it doesn't stay
+  held past the next event of a key the app has a name for, or the next tick of the stuck-key timer.
+- Naming a key never crashes, whatever number the system sends.
+
+**How they work.** Trying every series of events gets slow very quickly. So each proof starts from any state the filter can
+be in, lets one thing happen (a press, a release, a keyboard unplugged…), and checks that the rules still hold. The filter
+starts out following the rules, and no single event can break them, so no series of events can either, however long.
+`kani::cover!` lines check that the interesting cases really come up: Kani reports them as *satisfied*, and one that is not
+means that a proof may be proving nothing.
+
+**What they don't prove:**
+
+- Anything about more than two keys or two keyboards at once. The filters treat every key and keyboard alike, so two of
+  each should show any mix-up, but that is an argument, not a proof.
+- Anything with threads. That pausing while keys arrive never leaves a key stuck (`Bus::forward`) stays an ordinary test in
+  `keyboard/mod.rs`.
+- The code around the filters: reading the keyboard, the channel to the overlay (the Windows proofs replace its `send`), and
+  the server.
+- Windows keys with the same name in two places, such as F13 sent with and without a scancode. The tracker holds those apart,
+  but the overlay only knows the name: with both held it gets two presses, and the first release shows the key as up.
+
 ## Linux tests (on GitHub)
 
 `.github/workflows/linux-tests.yml` runs in CI after the Linux downloads are built: it installs the .deb on a virtual
@@ -32,7 +84,7 @@ npm run test:e2e -- --keep               # keep the build for fast re-runs (uses
 - `input-methods` — Standard (hook) and Compatibility (Raw Input) deliver identical key sequences (repeats dropped,
   extended keys, overlapping keys, PrintScreen), switching live never doubles/loses events or leaks threads, a key held
   during a switch is released, an 8000-event flood is delivered, idle CPU is ~0, and the General-tab help text is right.
-- `inputs` — the mouse input (Windows): off by default; the Mouse card's switch starts and stops it and saves the setting; clicks of all five buttons and the wheel arrive as presses and releases (`tests/bench/mouse-inject.ps1` sends them with `SendInput` into a small window of its own under the pointer, never into another app); moving the mouse sends nothing; Pause drops them; off sends nothing and leaves no thread behind (also after ten on/off cycles).
+- `inputs` — the mouse and controller inputs (Windows): off by default; the Mouse card's switch starts and stops it and saves the setting; clicks of all five buttons and the wheel arrive as presses and releases (`tests/bench/mouse-inject.ps1` sends them with `SendInput` into a small window of its own under the pointer, never into another app); moving the mouse sends nothing; Pause drops them; off sends nothing and leaves no thread behind (also after ten on/off cycles). The controller input (no controller needed): the Controller card's switch starts and stops it and saves the setting, and ten on/off cycles after the first leave no thread behind (the first may start Windows's own XInput threads once).
 - `secure-link` — the optional secure link: off by default; when on, data endpoints and the key-press stream are refused
   without the private key (wrong/missing key → 401, right key → allowed), the key never reaches the overlay, the live preview
   keeps working, an old link shows a clear message, "Make a new key" cuts off old links, and the settings window can't weaken it.
@@ -174,12 +226,13 @@ Rules:
 | `toggle-<path>` (for example `toggle-general-debug-mode`) | General's switches (`Switch` in `blocks.js`, `role="switch"`, `aria-checked`) |
 | `obs-url`, `general-obs-copy`, `general-size-note` | General's OBS URL: the link box (the only one; a password field while the secure link is on), Copy, the size in OBS |
 | `app-version` | The version number in **General → Updates** |
-| `general-connection`, `general-input`, `general-mouse`, `general-startup`, `general-updates`, `general-advanced`, `general-advanced-toggle`, `general-appearance`, `app-themes`, `app-theme-<id>`, `app-theme-add`, `app-theme-import`, `app-theme-menu`, `general-language` | General's cards, and the button that opens Advanced (collapsed at first; its controls stay in the page), the Appearance card, its gallery, each settings theme's card, + New theme, Import… and a custom theme's ⋯ menu, and the Language dropdown |
+| `general-connection`, `general-input`, `general-mouse`, `general-gamepad`, `general-startup`, `general-updates`, `general-advanced`, `general-advanced-toggle`, `general-appearance`, `app-themes`, `app-theme-<id>`, `app-theme-add`, `app-theme-import`, `app-theme-menu`, `general-language` | General's cards, and the button that opens Advanced (collapsed at first; its controls stay in the page), the Appearance card, its gallery, each settings theme's card, + New theme, Import… and a custom theme's ⋯ menu, and the Language dropdown |
 | `theme-edit-bar`, `theme-edit-name`, `theme-edit-<color>`, `theme-edit-readable`, `theme-edit-hard-to-read`, `theme-edit-export`, `theme-edit-cancel`, `theme-edit-save`, `dialog-delete-theme-confirm` | The docked theme edit bar: its name box, the six color pickers (`background`, `panel`, `text`, `dim`, `accent`, `error`), the readability note, its buttons; and the confirm button of Delete… |
 | `server-port`, `server-port-apply` | Connection: the port; `server-restart` is in Advanced |
 | `secure-link-toggle`, `secure-link-note`, `secure-link-copy`, `secure-link-new-key` | Connection: the secure-link switch (`aria-checked`), its note, and its buttons |
 | `input-method-select`, `input-method-info`, `input-method-error` | Keyboard input: the segmented choice (a radiogroup; the chosen button has `aria-checked="true"`), its note, its error |
 | `mouse-switch`, `mouse-error` | Mouse card: the Show my mouse switch (`aria-checked`) and the error line when the capture can't start |
+| `gamepad-switch`, `gamepad-error` | Controller card: the Show my controller switch (`aria-checked`) and the error line when the capture can't start |
 | `general-hotkey`, `toggle-hotkeys-enabled`, `hotkey-pause-record`, `hotkey-pause-clear` | Pause shortcut: its section, the switch, the button that records a shortcut, and Clear |
 | `general-open-settings-hotkey`, `hotkey-open-settings-record`, `hotkey-open-settings-clear` | Open settings shortcut: its section, the button that records a shortcut, and Clear |
 | `general-obs-scenes`, `toggle-obs-scenes-enabled`, `obs-scenes-count`, `obs-scenes-edit`; in its popup `obs-scene-rule` + `data-index`, `obs-scene-name`, `obs-scene-layout`, `obs-scene-remove`, `obs-scene-problem`, `obs-scene-add`, `obs-scenes-save` | OBS scenes: its section, the switch, the count and **Edit scenes…**; in the popup one rule row with its name box, "In this scene" menu, remove button and problem line, **+ Add a scene** and **Save** |

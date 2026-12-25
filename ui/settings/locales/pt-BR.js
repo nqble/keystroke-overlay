@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -583,7 +585,6 @@ export default {
     layoutLimitReached: 'O número máximo permitido de layouts é {max}. Exclua um para adicionar outro.',
     resetBodyWhatChanges:
       'Todas as opções voltam aos valores padrão. Seus layouts, predefinições, fontes e porta são mantidos.',
-    resetBodyLinkNote: 'Se o link seguro estava ativado, copie a URL do OBS para o OBS novamente.',
     manualInstall: 'Instale manualmente: baixe-o do GitHub, feche o aplicativo e, em seguida, execute-o.',
     noKeySelected: 'Nenhuma tecla selecionada',
     inspectorTip: 'Clique em uma tecla para identificá-la ou ocultá-la.',
@@ -604,7 +605,7 @@ export default {
     animationTabNote: 'Pressione as teclas para experimentar.',
     keyPictureHelp:
       'Arraste sobre o plano de fundo para selecionar várias teclas. As teclas Tab e Enter também funcionam.',
-    deviceNames: { Mouse: 'Mouse', Controller: 'Controlador' },
+    deviceNames: { Mouse: 'Mouse', Controller: 'Controle' },
     secureLinkOff:
       '**Desativado (padrão):** qualquer programa neste PC pode ler suas teclas pressionadas por meio da URL do OBS. Ative essa opção se você compartilhar o PC.',
     secureLinkOn:
@@ -628,7 +629,7 @@ export default {
   },
   eyeButton: {
     button: 'O que a sobreposição mostra',
-    show: { keyboard: 'Mostrar o teclado', mouse: 'Mostrar o mouse', controller: 'Mostrar o controlador' },
+    show: { keyboard: 'Mostrar o teclado', mouse: 'Mostrar o mouse', controller: 'Mostrar o controle' },
   },
   githubLink: { name: 'Keystroke Overlay no GitHub' },
   general: {
@@ -689,6 +690,11 @@ export default {
     title: 'Mouse',
     switch: 'Mostrar meu mouse',
     note: 'Cliques e a roda do mouse, em layouts que incluem o mouse (aba “Teclas” → “Adicionar” coloca um em qualquer layout). O aplicativo nunca detecta a posição do seu ponteiro.',
+  },
+  generalGamepad: {
+    title: 'Controle',
+    switch: 'Mostrar meu controle',
+    note: 'Botões de um controle de videogame, nomeados conforme um controle do Xbox, em layouts com um controle (adicione o “Controle” da opção “Integrado” em “Novo layout” na aba “Layout”).',
   },
   generalObsScenes: {
     title: 'Cenas do OBS',
@@ -1193,7 +1199,7 @@ export default {
     show: 'Mostrar',
     keyboard: 'Teclado',
     mouse: 'Mouse',
-    controller: 'Controlador',
+    controller: 'Controle',
     layout: 'Layout',
     restart: 'Reiniciar servidor',
     quit: 'Sair',

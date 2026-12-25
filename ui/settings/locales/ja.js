@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -564,7 +566,6 @@ export default {
       '{max} レイアウトは最大でこれだけの数が許可されています。1つ削除すると、別のレイアウトを追加できます。',
     resetBodyWhatChanges:
       'すべてのオプションがデフォルト設定に戻ります。レイアウト、プリセット、フォント、ポートの設定は保持されます。',
-    resetBodyLinkNote: 'セキュアリンクが有効になっていた場合は、OBSのURLを再度OBSに貼り付けてください。',
     manualInstall: '手動でインストールするには、GitHubからダウンロードし、アプリを終了してから実行してください。',
     noKeySelected: 'キーが選択されていません',
     inspectorTip: 'キーをクリックすると、ラベルを表示したり非表示にしたりできます。',
@@ -668,6 +669,11 @@ export default {
     title: 'マウス',
     switch: 'マウスを表示する',
     note: 'マウスを使用するレイアウトでは、クリックやマウスホイールの操作も表示されます（「キー」タブ →「追加」で、どのレイアウトにもマウスを追加できます）。本アプリは、ポインタの位置を一切認識しません。',
+  },
+  generalGamepad: {
+    title: 'コントローラー',
+    switch: 'コントローラーを表示する',
+    note: 'Xboxコントローラーと同様の名称が付けられた1つのゲームコントローラーのボタンは、コントローラーを含むレイアウトで表示されます（「レイアウト」タブの「新しいレイアウト」で、「組み込み」からコントローラーを追加してください）。',
   },
   generalObsScenes: {
     title: 'OBSのシーン',

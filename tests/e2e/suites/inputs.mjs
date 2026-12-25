@@ -1,7 +1,9 @@
-// Suite: the mouse input (docs/proposals/mouse-input.md, Tests). Injects real mouse input with SendInput into a small
+// Suite: the mouse and controller inputs (docs/proposals/mouse-input.md and controllers.md, Tests). Injects real mouse input with SendInput into a small
 // window of its own under the pointer (tests/bench/mouse-inject.ps1: every click lands there and nowhere else, the pointer
 // only moves a pixel back and forth) and checks the overlay's event stream, the General tab's Mouse card, the saved
-// setting and that turning the input off ends it. Windows only (the capture is Raw Input); Linux and macOS have their own.
+// setting and that turning the input off ends it. The controller part needs no controller: it checks the Controller
+// card, the saved setting and that its thread ends (pressing a button from a test needs a virtual controller driver,
+// docs/proposals/controllers.md, open question 2). Windows only (the capture is Raw Input); Linux and macOS have their own.
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -122,6 +124,47 @@ check('ten on/off cycles leave no thread behind', procStats()[0] <= threadsOff, 
 check(
   'the mouse input ends off',
   (await state()).mouseRunning === false && (await state()).settings.inputs.mouse.enabled === false,
+);
+
+// ------------------------------------------------------------ the Controller card: off by default, on, off, no thread left
+const gamepadSwitch = `document.querySelector('${byTest('gamepad-switch')}')`;
+const gamepadSwitchOn = () => p.q(`${gamepadSwitch}?.getAttribute('aria-checked') === 'true'`);
+check('General has a Controller card with the Show my controller switch', await p.q(`!!${gamepadSwitch}`));
+check(
+  'the controller switch is off at first, and nothing runs',
+  !(await gamepadSwitchOn()) && (await state()).gamepadRunning === false,
+);
+const threadsBeforeGamepad = procStats()[0];
+await p.ev(`${gamepadSwitch}.click()`);
+await sleep(800);
+check(
+  'turned on: the capture runs, no error is shown and the setting is saved',
+  (await gamepadSwitchOn()) &&
+    (await state()).gamepadRunning === true &&
+    (await state()).settings.inputs.gamepad.enabled === true &&
+    !(await p.q(`!!document.querySelector('${byTest('gamepad-error')}')`)),
+);
+await p.ev(`${gamepadSwitch}.click()`);
+await sleep(800);
+check(
+  'turned off: nothing runs and the setting is saved off',
+  !(await gamepadSwitchOn()) &&
+    (await state()).gamepadRunning === false &&
+    (await state()).settings.inputs.gamepad.enabled === false,
+);
+// Measured after that first on/off: loading XInput for the first time can start threads of Windows's own, once per run
+// (the mouse has nothing like it). What must not happen is a thread left behind by each on/off.
+await sleep(500);
+const threadsAfterFirstGamepad = procStats()[0];
+for (let i = 0; i < 10; i++) {
+  await p.invoke('set_gamepad_input', { enabled: true });
+  await p.invoke('set_gamepad_input', { enabled: false });
+}
+await sleep(500);
+check(
+  'ten more controller on/off cycles leave no thread behind',
+  procStats()[0] <= threadsAfterFirstGamepad,
+  `${threadsBeforeGamepad} before the first on, ${threadsAfterFirstGamepad} after the first off, ${procStats()[0]} after ten more`,
 );
 
 stream.close();

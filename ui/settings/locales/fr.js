@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -584,7 +586,6 @@ export default {
       'Le nombre maximal de dispositions autorisées est de {max}. Supprimez-en une pour en ajouter une autre.',
     resetBodyWhatChanges:
       'Toutes les options reviennent à leurs valeurs par défaut. Vos dispositions, préréglages, polices et port sont conservés.',
-    resetBodyLinkNote: "Si le lien sécurisé était activé, copiez à nouveau l'URL d'OBS dans OBS.",
     manualInstall:
       "Installez cette application manuellement : téléchargez-la depuis GitHub, fermez l'application, puis lancez-la.",
     noKeySelected: 'Aucune touche sélectionnée',
@@ -607,7 +608,7 @@ export default {
     animationTabNote: 'Appuyez sur les touches pour en essayer une.',
     keyPictureHelp:
       "Faites glisser le curseur sur l'arrière-plan pour sélectionner plusieurs touches. Les touches Tab et Entrée fonctionnent également.",
-    deviceNames: { Mouse: 'Souris', Controller: 'Contrôleur' },
+    deviceNames: { Mouse: 'Souris', Controller: 'Manette' },
     secureLinkOff:
       "**Désactivé (par défaut) :** tout programme installé sur cet ordinateur peut lire vos frappes via l'URL d'OBS. Activez cette option si vous partagez votre ordinateur.",
     secureLinkOn:
@@ -695,6 +696,11 @@ export default {
     title: 'Souris',
     switch: 'Afficher ma souris',
     note: 'Les clics et la molette, dans les configurations comprenant une souris (onglet « Touches » → « Ajouter » en place une dans n’importe quelle configuration). L’application ne détecte jamais la position de votre pointeur.',
+  },
+  generalGamepad: {
+    title: 'Manette',
+    switch: 'Afficher ma manette',
+    note: 'Les boutons d’une manette de jeu, nommés comme sur une manette Xbox, dans les configurations utilisant une manette (ajoutez une manette à partir de la liste « Intégrée » dans « Nouvelle configuration » de l’onglet « Configuration »).',
   },
   generalObsScenes: {
     title: 'Scènes OBS',
@@ -1201,7 +1207,7 @@ export default {
     show: 'Afficher',
     keyboard: 'Clavier',
     mouse: 'Souris',
-    controller: 'Contrôleur',
+    controller: 'Manette',
     layout: 'Disposition',
     restart: 'Redémarrer le serveur',
     quit: 'Quitter',

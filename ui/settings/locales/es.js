@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -583,7 +585,6 @@ export default {
     layoutLimitReached: 'Se permite un máximo de {max} diseños. Elimine uno para añadir otro.',
     resetBodyWhatChanges:
       'Todas las opciones vuelven a sus valores predeterminados. Se conservan sus diseños, preajustes, fuentes y puerto.',
-    resetBodyLinkNote: 'Si el enlace seguro estaba activado, vuelva a copiar la URL de OBS en OBS.',
     manualInstall: 'Instálela manualmente: descárguela de GitHub, cierre la aplicación y, a continuación, ejecútela.',
     noKeySelected: 'No hay ninguna tecla seleccionada',
     inspectorTip: 'Haga clic en una tecla para etiquetarla u ocultarla.',
@@ -632,7 +633,7 @@ export default {
   },
   eyeButton: {
     button: 'Lo que muestra la superposición',
-    show: { keyboard: 'Mostrar el teclado', mouse: 'Mostrar el ratón', controller: 'Mostrar el controlador' },
+    show: { keyboard: 'Mostrar el teclado', mouse: 'Mostrar el ratón', controller: 'Mostrar el mando' },
   },
   githubLink: { name: 'Keystroke Overlay en GitHub' },
   general: {
@@ -693,6 +694,11 @@ export default {
     title: 'Ratón',
     switch: 'Mostrar mi ratón',
     note: 'Los clics y la rueda, en diseños que incluyan un ratón (pestaña «Teclas» → «Añadir» pone uno en cualquier diseño). La aplicación nunca detecta la posición del puntero.',
+  },
+  generalGamepad: {
+    title: 'Mando',
+    switch: 'Mostrar mi mando',
+    note: 'Botones de un mando de videojuegos, con la misma denominación que en un mando de Xbox, en diseños que incluyen un mando (añada un «Mando» desde la opción «Integrado» en «Nuevo diseño», en la pestaña «Diseño»).',
   },
   generalObsScenes: {
     title: 'Escenas de OBS',
@@ -1199,7 +1205,7 @@ export default {
     show: 'Mostrar',
     keyboard: 'Teclado',
     mouse: 'Ratón',
-    controller: 'Controlador',
+    controller: 'Mando',
     layout: 'Disposición',
     restart: 'Reiniciar el servidor',
     quit: 'Salir',

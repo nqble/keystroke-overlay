@@ -1,15 +1,13 @@
 # Proposal: rotate single keys
 
-Status: **Built** (ships in v2.1.0; its lasting facts move to the reference docs, and this plan is deleted, once that
-release is out). Decided 2026-10-24: the handle sits top-right, Snap turns in 15° steps, and only
+Status: **Built** (released in v2.1.0; this plan stays until the maintainer deletes it). Decided 2026-10-24: the handle sits top-right, Snap turns in 15° steps, and only
 the Keyboard shape style has rotation. **Built:** the formats (a layout key's `r`, a profile's `rotations`, settings
 version 5, cleaning and tests) the overlay drawing turned keys (`ui/overlay/turn.js`, tested), and in the Keys tab: turned keys
 on the board, the **Angle** field (15° steps with Snap), Undo, **Put back** and the "N moved" count
 (`profiles.js`, tested). the rotation handle (`editor/rotate.js`, 15° with Snap, not in the Even grid), and turned keys in
 the board's limits (the box they cover) and the overlap warning (their real shape) (`tabs/keys-turn.js`, tested).
 KLE import keeps each key's angle, and layout pictures (the cards, the import popup) draw turned
-keys (`kle-layout.js`, `layout-card.js`). End-to-end suite `key-rotation` and a `keys-turned-key` screenshot written. **Not done yet:** the
-screenshot's baseline (taken on Windows after the maintainer has seen it).
+keys (`kle-layout.js`, `layout-card.js`). End-to-end suite `key-rotation` and a `keys-turned-key` screenshot written.
 
 Lets a person turn one key at a time in the Keys tab (for split, ergonomic or artistic layouts), and lets a layout file
 say a key is turned. The whole keyboard is never rotated here: OBS already rotates a source. Imported KLE files keep

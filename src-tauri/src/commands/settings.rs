@@ -19,6 +19,8 @@ pub fn get_state(st: State<AppState>) -> Value {
         "paused": st.shared.bus.paused.load(Ordering::Relaxed),
         // Is the mouse capture running? It can be off while the setting is on, when it could not start.
         "mouseRunning": st.shared.bus.mouse_running(),
+        // The same for the controller capture.
+        "gamepadRunning": st.shared.bus.gamepad_running(),
         "overlays": *st.shared.overlays.borrow(),
         "whatsNew": st.whats_new.load(Ordering::Relaxed),
         "firstRun": st.first_run.load(Ordering::Relaxed),
@@ -178,6 +180,25 @@ pub fn set_mouse_input(app: AppHandle, st: State<AppState>, enabled: bool) -> Re
     Ok(())
 }
 
+/// Turn one game controller's buttons on or off (gamepad/mod.rs, docs/proposals/controllers.md), like `set_mouse_input`:
+/// saved only once the capture started, so a system without a method keeps it off and the window shows why.
+#[tauri::command]
+pub fn set_gamepad_input(app: AppHandle, st: State<AppState>, enabled: bool) -> Result<(), String> {
+    st.shared.bus.set_gamepad(enabled).map_err(|e| {
+        crate::debug::log(format!("controller input could not start: {e}"));
+        e
+    })?;
+    crate::debug::log(format!("controller input {}", if enabled { "on" } else { "off" }));
+    {
+        let mut current_settings = st.shared.settings.write().unwrap();
+        current_settings["inputs"]["gamepad"]["enabled"] = json!(enabled);
+        let _ = settings::save(&st.shared.paths.settings(), &current_settings);
+    }
+    crate::state::announce(&app);
+    crate::state::sync_tray(&app);
+    Ok(())
+}
+
 /// Turn the optional secure link on or off. Turning it on creates a private key the first time. Existing overlay
 /// connections are dropped (the server restarts) so an old link stops working immediately. Returns the new OBS address.
 #[tauri::command]
@@ -220,8 +241,8 @@ pub async fn regenerate_link_key(app: AppHandle) -> Result<String, String> {
 }
 
 /// Put every setting back to its default. The user's own layouts, presets and fonts are files and are kept.
-/// Turns off start-with-Windows and the Compatibility input method, then restarts the server. The port and the secure
-/// link are kept so the OBS URL doesn't change (see `settings::reset_keeping_link`).
+/// Turns off start-with-Windows, the Compatibility input method, the mouse and controller inputs and the shortcuts, then
+/// restarts the server. The port and the secure link are kept so the OBS URL doesn't change (see `settings::reset_keeping_link`).
 #[tauri::command]
 pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
     let _ = app.autolaunch().disable();
@@ -235,6 +256,11 @@ pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
         *st.update_cache.lock().unwrap() = None;
         st.auto_check_changed.notify_one(); // the default turns automatic checks back on
     }
+    app.run_on_main_thread({
+        let app = app.clone();
+        move || stop_what_a_reset_turns_off(&app)
+    })
+    .map_err(|e| e.to_string())?;
     let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || crate::tray::restart_server_inner(&app_handle))
         .await
@@ -243,6 +269,18 @@ pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
     crate::tray::refresh_tray_layouts(&app); // the default order is back
     sync_tray(&app);
     Ok(obs_url(&app.state::<AppState>().shared))
+}
+
+/// What was running for the old settings and is off by default: the mouse and controller captures, the shortcuts and Debug
+/// mode's detail. On the main thread, where the switches in the settings window start and stop them too.
+fn stop_what_a_reset_turns_off(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let settings = st.shared.settings.read().unwrap().clone();
+    st.shared.bus.follow_inputs(&settings);
+    if let Err(problem) = crate::hotkeys::apply(app, &settings) {
+        crate::debug::log(format!("the shortcuts could not be turned off: {problem}"));
+    }
+    crate::debug::set_enabled(settings["general"]["debugMode"].as_bool().unwrap_or(false));
 }
 
 #[tauri::command]

@@ -133,3 +133,32 @@ body.preview .key {
   transition-duration: var(--ms-down, 70ms);
   transition-timing-function: var(--ease-down, ease-out);
 }
+/* A letter on a button: strokes in the text color, right after its part in the drawing, so it follows the press. The
+   width is its own, not the border's: a thin-bordered theme would leave the letters too faint to read. */
+.device-mark {
+  fill: none;
+  stroke: var(--tc);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.part.down + .device-mark {
+  stroke: var(--tc-on);
+}
+/* A stick moves with the controller's stick, a trigger fills from the bottom as it is pressed (analog.js sets the
+   variables). Only transforms; the short transition smooths the at-most-60-a-second updates. The travel is in the
+   drawing's own units (controller.svg's sticks have a radius of 12.5). */
+.part[data-stick] {
+  --stick-travel: 6px;
+  transform: translate(calc(var(--stick-x, 0) * var(--stick-travel)), calc(var(--stick-y, 0) * var(--stick-travel)));
+  transition: transform 40ms linear;
+}
+.part-fill {
+  fill: var(--fill-on);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(var(--trigger, 0));
+  transition: transform 40ms linear;
+}

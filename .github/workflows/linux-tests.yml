@@ -8,7 +8,9 @@ name: Linux tests
 #            mouse input on, clicks and the wheel arrive, and moving the pointer sends nothing.
 #   wayland  headless Weston and a uinput virtual keyboard: without the input group the app says so; with it, every
 #            press and release is captured and reaches the overlay's key stream. The same for a virtual mouse: buttons
-#            and wheel are captured, and moving it 1,000 times never wakes the capture.
+#            and wheel are captured, and moving it 1,000 times never wakes the capture. And for a virtual controller:
+#            buttons, D-pad, sticks and triggers are captured, one plugged in later is picked up, and an axis that is not
+#            a control never wakes it.
 #
 # Both install the .deb and start the AppImage once. What this can't cover: a real GNOME or KDE tray, games, and OBS on
 # Linux. It uses no secrets; the test user and the open /dev/uinput exist only on the throwaway runner.
@@ -27,7 +29,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -73,7 +75,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -86,7 +88,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ./downloads/Keystroke-Overlay_*_linux-amd64.deb weston \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
-      - name: Build the device tests (keyboard/linux_devices.rs and mouse/linux_devices.rs)
+      - name: Build the device tests (linux_devices.rs of the keyboard, the mouse and the controller)
         run: |
           npm ci
           # Cargo names the test program it built: "Executable unittests src/main.rs (<path>)". The folder it is in changed
@@ -114,6 +116,11 @@ jobs:
           sleep 2
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::without_the_input_group_the_error_says_so
           sudo pkill -f keep_a_virtual_mouse_for_the_app_test || true
+          # and for the controllers
+          KO_TYPE_WHEN=/tmp/never sudo -E -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::keep_a_virtual_controller_for_the_app_test &
+          sleep 2
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::without_the_input_group_the_error_says_so
+          sudo pkill -f keep_a_virtual_controller_for_the_app_test || true
       - name: With the input group, every key is captured
         run: |
           sudo usermod -aG input "$TEST_USER"
@@ -123,6 +130,12 @@ jobs:
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::captures_a_virtual_mouse
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::the_kernel_accepts_the_mask
           sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact mouse::linux_devices::tests::movement_never_wakes_the_capture
+      - name: With the input group, controller buttons, sticks and triggers are captured, also from one plugged in later, and other axes never wake the capture
+        run: |
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::captures_a_virtual_controller
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::sticks_and_triggers_arrive_as_values
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::a_controller_plugged_in_later_is_picked_up
+          sudo -u "$TEST_USER" /tmp/device-tests --ignored --exact gamepad::linux_devices::tests::other_axes_never_wake_the_capture
       - name: Start headless Weston and the installed app
         run: |
           RUNTIME=/tmp/runtime-$TEST_USER

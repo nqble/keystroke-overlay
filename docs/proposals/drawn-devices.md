@@ -1,16 +1,17 @@
 # Proposal: drawn devices (a mouse and a controller on the overlay)
 
-Status: **Being built** (approved 2026-10-31). Built: the eye button, `hiddenInputs` and the tray's Show menu (step 2);
-the groundwork's `device` entry, the mouse drawing and the overlay drawing it (step 1); mouse
-capture, the drawn block in the key editor and Add ▾ → Mouse (steps 3 and 4). Next: Add ▾ → Controller. The overlay needs only the drawing's file; the Keys tab lists it as a Shape (docs/EXTENDING.md §4). The mouse comes
-first; the controller follows on the same groundwork.
+Status: **Mostly built** (approved 2026-10-31). Built: the `device` entry, the mouse and controller drawings and their
+Shapes in the Keys tab (docs/EXTENDING.md §4), the eye button, `hiddenInputs` and the tray's Show menu, mouse and
+controller capture on Windows, Linux and macOS, and Keys → Add ▾ → Mouse, which turns the input on by itself. The switches are two cards in General, **Mouse** and **Controller**, not one
+Inputs card.
+**Not built:** Add ▾ → Controller; until then a controller comes with the built-in Controller layout.
 
 The overlay shows a keyboard as keys. A mouse or a game controller looks wrong as a row of square keys, so this plan
 draws them as the device itself: a picture of a mouse or a controller with each button, the wheel, the sticks and the
 triggers lighting up on it. It also adds one way to show or hide each kind of input, the keyboard included.
 
 How the inputs are captured is in two other plans, which this one builds on: [mouse-input.md](mouse-input.md) (buttons
-and wheel, never the pointer's position) and [controllers-gilrs.md](controllers-gilrs.md) (gamepads). Names, protocol,
+and wheel, never the pointer's position) and [controllers.md](controllers.md) (gamepads). Names, protocol,
 settings and privacy follow [design/future-inputs.md](../design/future-inputs.md).
 
 ## Goal
@@ -128,7 +129,7 @@ As in the approved mockup:
 
 ## Controller: keeping the app idle
 
-The maintainer's answer to the idle cost in controllers-gilrs.md: use every improvement, so the app stays at zero
+The maintainer's answer to the idle cost in controllers.md: use every improvement, so the app stays at zero
 wake-ups when no controller is in use.
 
 1. **Listen only while a controller is connected.** The system says when a device is plugged in or out (Windows: Raw
@@ -142,8 +143,8 @@ wake-ups when no controller is in use.
 4. **Trigger thresholds** (press at half-way, release just below) are tried by hand with real controllers before they
    are fixed in the docs.
 
-Whether gilrs (with fixes sent upstream), a reviewed fork of it, or our own code does this is still controllers-gilrs.md's
-open question 2; this plan works with any of them.
+Our own code does this ([decisions/0018](../decisions/0018-controllers-use-our-own-code.md)): on Windows, Raw Input
+wakes the reader and XInput is read only then, so nothing polls (points 1 to 3 hold without a timer).
 
 ## Every system
 
@@ -159,7 +160,7 @@ the eye button stays grayed out.
 ## Privacy
 
 - Unchanged promise: inputs are only read, never stored, logged or sent; the mouse's position and movement are never
-  read (future-inputs.md §7). `npm run check:privacy` gains the rules mouse-input.md and controllers-gilrs.md list.
+  read (future-inputs.md §7). `npm run check:privacy` gains the rules mouse-input.md and controllers.md list.
 - Drawings are local files served by the app's own server on 127.0.0.1, like layouts and themes.
 - PRIVACY.md gets one line per input when it is built (a second look, CLAUDE.md section 8).
 
@@ -217,7 +218,7 @@ Steps 1 and 2 can ship on their own (a release can have the eye button and Keybo
 ## Effort
 
 A rough estimate in working sessions: groundwork 2–3, eye button 1, mouse capture and UI 6–8 (mouse-input.md), controller
-6–9 (controllers-gilrs.md), docs 1. About 16 to 22 in all, spread over several releases.
+6–9 (controllers.md), docs 1. About 16 to 22 in all, spread over several releases.
 
 ## Decided with the maintainer (2026-10-31)
 

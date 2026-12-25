@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -562,7 +564,6 @@ export default {
   shared: {
     layoutLimitReached: '{max} 佈局是允許的最大數量。刪除一個即可新增另一個。',
     resetBodyWhatChanges: '所有選項將恢復為預設值。您的佈局、預設組合、字型及連接埠設定均會保留。',
-    resetBodyLinkNote: '若已啟用安全連結，請將 OBS 網址再次複製到 OBS 中。',
     manualInstall: '手動安裝此應用程式：從 GitHub 下載，關閉應用程式，然後執行它。',
     noKeySelected: '未選取任何鍵',
     inspectorTip: '點擊某個按鍵即可為其標示名稱或隱藏該按鍵。',
@@ -659,6 +660,11 @@ export default {
     title: '滑鼠',
     switch: '顯示我的滑鼠',
     note: '在包含滑鼠的佈局中，會顯示點擊和滾輪操作（「鍵盤」分頁 →「新增」可為任何佈局加入滑鼠）。本應用程式絕不會偵測您的游標位置。',
+  },
+  generalGamepad: {
+    title: '控制器',
+    switch: '顯示我的控制器',
+    note: '某款遊戲控制器（命名方式與 Xbox 控制器相同）的按鈕，適用於包含控制器的佈局（請在「佈局」分頁的「新增佈局」中，從「內建」選項中新增控制器）。',
   },
   generalObsScenes: {
     title: 'OBS 場景',

@@ -3,7 +3,8 @@
 //  Controller, is drawn as a picture of that device instead of a key. A drawing is one file, ui/overlay/devices/<id>.svg;
 //  each part that lights up carries a data-code (MouseLeft, WheelUp, PadA), the body the class device-body. The overlay
 //  needs only that file (offering it as a Shape in the Keys tab: docs/EXTENDING.md §4). overlay.js places the block like a key and lights the parts like keys ('down');
-//  the looks are in overlay.css. Plain DOM, no library.
+//  parts marked data-stick or data-trigger also move with the controller's values (analog.js). The looks are in
+//  overlay.css. Plain DOM, no library.
 // =====================================================================================================================
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -28,18 +29,31 @@ function drawingText(path, getText) {
   return drawings.get(path);
 }
 
-/** Each lit part becomes a group holding two copies, idle and pressed, so a press only fades opacity (CLAUDE.md). */
+/** The marks that move to a part's group: its code, and a stick's or trigger's name (analog.js). */
+const GROUP_MARKS = ['data-code', 'data-stick', 'data-trigger'];
+
+/**
+ * Each lit part becomes a group holding two copies, idle and pressed, so a press only fades opacity (CLAUDE.md). A
+ * trigger gets a third copy that fills with how far it is pressed (a scale, overlay.css); a stick's whole group moves.
+ */
 function wrapPart(part) {
   const group = part.ownerDocument.createElementNS(SVG_NS, 'g');
   group.setAttribute('class', 'part');
-  group.setAttribute('data-code', part.getAttribute('data-code'));
+  for (const mark of GROUP_MARKS) {
+    if (part.hasAttribute(mark)) group.setAttribute(mark, part.getAttribute(mark));
+    part.removeAttribute(mark);
+  }
   part.replaceWith(group);
   const pressed = part.cloneNode(true);
   part.setAttribute('class', 'part-idle');
   pressed.setAttribute('class', 'part-on');
-  part.removeAttribute('data-code');
-  pressed.removeAttribute('data-code');
-  group.append(part, pressed);
+  group.append(part);
+  if (group.hasAttribute('data-trigger')) {
+    const fill = part.cloneNode(true);
+    fill.setAttribute('class', 'part-fill');
+    group.append(fill);
+  }
+  group.append(pressed);
 }
 
 /**

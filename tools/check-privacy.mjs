@@ -1,10 +1,13 @@
 // Enforces the promises in PRIVACY.md. Fails (exit 1) if the code ever:
 //   * uses the network anywhere except src-tauri/src/commands/updates.rs
 //   * listens on anything but 127.0.0.1, or listens outside server.rs
-//   * writes files from the keyboard hook, the mouse capture or the overlay server
+//   * writes files from the keyboard hook, the mouse or controller capture, or the overlay server
 //   * asks where the mouse pointer is or how it moves (the mouse input reads buttons and the wheel only)
+//   * sends anything to a game controller (rumble, lights, haptics, HID reports), or reads more of one than its buttons,
+//     sticks and triggers (its name, serial, battery or motion), or builds those parts of the macOS controller crate at
+//     all, or opens a HID device on macOS any other way than shared (never seized)
 //   * does more than listen on macOS: a key-event tap that is not listen-only, or injected key events
-//   * does more than read the keyboards on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
+//   * does more than read the input devices on Linux: grabbing one, virtual devices, sent events, or evdev outside the linux_devices.rs files
 //   * logs/prints anything (a log line is how keystrokes usually leak)
 //   * makes the UI call an external address, or open a WebSocket to anything but its own server
 //   * registers global shortcuts anywhere but hotkeys.rs (which registers only the one the user chose)
@@ -13,6 +16,9 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import {
+  CONTROLLER_DETAILS,
+  CONTROLLER_SEND,
+  HID_SEIZE,
   LINUX_ACTIVE,
   LINUX_DEVICES,
   LOG,
@@ -57,8 +63,8 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
     else if (/bind\(/.test(l) && !/127\.0\.0\.1/.test(l)) bad(file, n, 'server must bind 127.0.0.1 only');
   });
   scan(file, text, WRITE, (n) => {
-    if (/\/keyboard\/|\/mouse\/|\/server\.rs$/.test(file))
-      bad(file, n, 'keyboard/mouse/server code must never write files');
+    if (/\/keyboard\/|\/mouse\/|\/gamepad\/|\/server\.rs$/.test(file))
+      bad(file, n, 'keyboard/mouse/controller/server code must never write files');
   });
   scan(file, text, /global_shortcut|GlobalShortcutExt/, (n) => {
     const allowed = ['src-tauri/src/hotkeys.rs']; // it also loads the plugin, only once a shortcut is set
@@ -69,6 +75,13 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
   );
   scan(file, text, LINUX_ACTIVE, (n) =>
     bad(file, n, 'Linux key capture must only read the keyboards: no grab, virtual device or sent events'),
+  );
+  scan(file, text, CONTROLLER_SEND, (n) => bad(file, n, 'nothing may be sent to a game controller (rumble)'));
+  scan(file, text, CONTROLLER_DETAILS, (n) =>
+    bad(file, n, "a game controller's name, battery or motion must never be read: buttons, sticks and triggers only"),
+  );
+  scan(file, text, HID_SEIZE, (n) =>
+    bad(file, n, 'a HID device must be opened shared (OPEN_SHARED, which is 0), never seized from other apps'),
   );
   scan(file, text, POINTER_POSITION, (n) =>
     bad(
@@ -82,10 +95,35 @@ for (const f of walk('src-tauri/src', ['.rs'])) {
       bad(file, n, 'a movement code in mouse/ outside the line that masks it out (EVIOCSMASK)');
   });
   scan(file, text, LINUX_DEVICES, (n) => {
-    const allowed = ['src-tauri/src/keyboard/linux_devices.rs', 'src-tauri/src/mouse/linux_devices.rs'];
+    const allowed = [
+      'src-tauri/src/keyboard/linux_devices.rs',
+      'src-tauri/src/mouse/linux_devices.rs',
+      'src-tauri/src/gamepad/linux_devices.rs',
+    ];
     if (!allowed.includes(file)) bad(file, n, 'input devices read outside the linux_devices.rs files');
   });
   scan(file, text, LOG, (n) => bad(file, n, 'logging/printing is not allowed (keystrokes could leak)'));
+}
+
+// ------------------------------------------------------------------ the macOS controller crate
+// objc2-game-controller builds only the parts its features name. The ones that read a controller's battery or motion or
+// drive its lights and haptics stay off, so that code isn't even in the app (and default features would bring them in).
+const CARGO_TOML = 'src-tauri/Cargo.toml';
+const CONTROLLER_PARTS_NEVER_BUILT = ['GCDeviceBattery', 'GCDeviceHaptics', 'GCDeviceLight', 'GCMotion', 'GCColor'];
+const cargoText = readFileSync(CARGO_TOML, 'utf8');
+const gameControllerEntry = cargoText.match(/^objc2-game-controller\s*=\s*\{[^}]*\}/m);
+if (gameControllerEntry) {
+  const entryLine = cargoText.slice(0, gameControllerEntry.index).split('\n').length;
+  if (!/default-features\s*=\s*false/.test(gameControllerEntry[0]))
+    bad(CARGO_TOML, entryLine, 'objc2-game-controller needs default-features = false');
+  for (const part of CONTROLLER_PARTS_NEVER_BUILT) {
+    if (gameControllerEntry[0].includes(`"${part}"`))
+      bad(
+        CARGO_TOML,
+        entryLine,
+        `objc2-game-controller must not build ${part} (a controller's battery, motion, light or haptics)`,
+      );
+  }
 }
 
 // ------------------------------------------------------------------ front end
@@ -180,5 +218,5 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/server code, no pointer position or movement, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
+  'privacy check passed: network only in commands/updates.rs, server bound to 127.0.0.1, no file writes in keyboard/mouse/controller/server code, no pointer position or movement, nothing sent to a controller and nothing read of one but its controls, HID devices opened shared, macOS capture listen-only, Linux capture read-only, no logging, no external UI requests, global shortcuts only in hotkeys.rs, copied libraries unchanged, and local dev tools (preview, UI sandbox) that only listen on 127.0.0.1, and a translation tool that only talks to the translation services',
 );

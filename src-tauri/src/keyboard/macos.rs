@@ -9,7 +9,7 @@
 //! but name the key and send it down the channel, like the Linux and Windows methods. Key naming and the repeat and
 //! stuck-key filter are plain logic in macos_keys.rs, tested on every system.
 
-use super::macos_keys::{modifier_flag_bit, modifier_is_down, MacKeyFilter};
+use super::macos_keys::MacKeyFilter;
 use super::KeyEvent;
 use core_foundation::base::TCFType;
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop};
@@ -141,11 +141,11 @@ fn make_callback(
                 }
             }
             CGEventType::FlagsChanged => {
-                let keycode = keycode_of(event);
-                let down = modifier_is_down(keycode, event.get_flags().bits());
-                if modifier_flag_bit(keycode).is_some() {
-                    send_all(&tx, filter.handle(keycode, down, &key_is_really_down));
-                }
+                let flags = event.get_flags().bits();
+                send_all(
+                    &tx,
+                    filter.handle_modifier(keycode_of(event), flags, &key_is_really_down),
+                );
             }
             CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput => {
                 // Releases may have been missed while the tap was off: let go of everything, then switch it back on.

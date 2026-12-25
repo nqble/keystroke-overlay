@@ -9,6 +9,9 @@ import { structureKey } from '/overlay/structure.js';
 import { hiddenInputsOf, inputKind } from '/overlay/input-kinds.js';
 import { keysWithDevices } from '/overlay/added-devices.js';
 import { drawDevice } from '/overlay/devices.js';
+import { createConfigReads } from '/overlay/config-reads.js';
+import { createMissingLayouts } from '/overlay/missing-layouts.js';
+import { analogMarks, createAnalogParts } from '/overlay/analog.js';
 import { createLitElements } from '/overlay/lit-elements.js';
 import { createTaps } from '/overlay/taps.js';
 import { isSettingsWindow } from '/overlay/preview-origin.js';
@@ -65,9 +68,11 @@ let currentScene = null,
   drawnLayoutId = '',
   sceneHidden = false;
 const keyEls = createLitElements(); // code -> the elements that light for it (lit-elements.js)
+const analogParts = createAnalogParts(); // sticks and triggers of a drawn controller (analog.js)
 const held = new Set(); // codes currently down (kept across rebuilds)
 // A key that goes down and up in the same moment (a wheel notch, PrintScreen) still shows for MIN_TAP_MS (taps.js).
 const taps = createTaps((code, down) => keyEls.light(code, down));
+const configReads = createConfigReads(); // so an older answer never undoes newer settings (config-reads.js)
 
 // ------------------------------------------------------------ module loading
 async function loadModules() {
@@ -236,12 +241,14 @@ function lightableParts(parts) {
   for (const [code, part] of parts) {
     keyEls.add(code, part);
     if (held.has(code)) part.classList.add('down');
+    for (const [kind, name] of analogMarks(part)) analogParts.add(kind, name, part);
   }
 }
 
 function build(nextSettings, layout) {
   stage.textContent = '';
   keyEls.clear();
+  analogParts.clear();
   if (!layout) return;
   const prof = profileOf(nextSettings, layout);
   const off = new Set(prof.disabledKeys);
@@ -305,13 +312,10 @@ function placeStage() {
 }
 addEventListener('resize', placeStage);
 
-// the layout id we already re-read the layout list for (so an id that truly does not exist cannot loop)
-let reloadedFor = '';
+const missingLayouts = createMissingLayouts();
 /** A layout we should draw is not in our list: it was created or imported after we loaded. Re-read the list (once per id). */
 function reloadIfMissing(id) {
-  if (!id || layouts.some((l) => l.id === id) || reloadedFor === id) return;
-  reloadedFor = id;
-  refresh();
+  if (missingLayouts.mustReadAgain(id, layouts)) refresh();
 }
 function apply(nextSettings) {
   settings = nextSettings;
@@ -351,16 +355,23 @@ function setKey(code, down) {
     taps.release(code); // a tap shows for MIN_TAP_MS; any other key is released at once
   }
 }
-function snapshot(list) {
+/** Everything held right now (the `snap` message): the keys, and the sticks and triggers not at rest. */
+function snapshot(list, analog = []) {
   const want = new Set(list);
   for (const code of [...held]) if (!want.has(code)) setKey(code, false);
   for (const code of want) setKey(code, true);
+  analogParts.centerAll();
+  for (const message of analog) setAnalog(message);
+}
+function setAnalog(message) {
+  if (!paused) analogParts.set(message);
 }
 function releaseAll() {
   // everything goes dark at once (pause, a lost connection): no tap is kept waiting
   held.clear();
   taps.clear();
   keyEls.darkenAll();
+  analogParts.centerAll();
 }
 
 // ------------------------------------------------------------ data + socket
@@ -370,12 +381,18 @@ async function loadFonts() {
   // Ensure custom fonts are ready before measuring/painting.
   await Promise.all(fontFiles.map((f) => document.fonts.load(`16px "${f.replace(/\.[^.]+$/, '')}"`).catch(() => {})));
 }
+/** Read the settings, layouts and fonts again, and redraw. */
 async function refresh() {
+  const read = configReads.start();
   const [cfg, ly] = await Promise.all([getJson('/api/config'), getJson('/api/layouts')]);
+  if (!read.isLatest()) return;
   layouts = ly;
   await loadFonts();
-  apply(cfg.settings);
-  setPaused(!!cfg.paused);
+  if (!read.isLatest()) return;
+  if (read.settingsAreNewest()) {
+    apply(cfg.settings);
+    setPaused(!!cfg.paused);
+  } else apply(settings); // newer ones came meanwhile: keep them, and draw them with the new layouts
 }
 
 let ws,
@@ -391,10 +408,12 @@ function connect() {
     const message = JSON.parse(socketEvent.data);
     if (message.t === 'd') setKey(message.k, true);
     else if (message.t === 'u') setKey(message.k, false);
-    else if (message.t === 'snap') snapshot(message.down);
+    else if (message.t === 'snap') snapshot(message.down, message.analog);
+    else if (message.t === 'a') setAnalog(message);
     // settings arrive inline: no HTTP round trips
     else if (message.t === 'cfg') {
       if (message.s) {
+        configReads.sent();
         apply(message.s);
         setPaused(!!message.paused);
       } else refresh();
@@ -413,8 +432,10 @@ if (PREVIEW) {
   addEventListener('message', async (messageEvent) => {
     if (messageEvent.source !== parent || !isSettingsWindow(messageEvent.origin)) return;
     const message = messageEvent.data || {};
-    if (message.type === 'cfg') apply(message.settings);
-    else if (message.type === 'refresh') await refresh();
+    if (message.type === 'cfg') {
+      configReads.sent();
+      apply(message.settings);
+    } else if (message.type === 'refresh') await refresh();
     else if (message.type === 'getRegistry') {
       parent.postMessage(
         {

@@ -68,6 +68,24 @@ you want it, and **Show my mouse** turns on by itself. **Delete** takes it off a
 moves** ([Privacy](#privacy)). A trackpad's two-finger scroll is not shown, only a real wheel. On a Mac it needs the same
 Input Monitoring permission as the keyboard; on Linux Wayland, the `input` group.
 
+### Showing your controller too
+
+On **Windows**, **Linux** and **macOS**, Keystroke Overlay can show one game controller's **buttons, sticks and triggers**: open **Settings → General →
+Controller** and turn on **Show my controller**, then pick the **Controller** layout (under **Built-in** in the New
+layout popup); keys named `PadA`, `PadLB` and so on in your own layouts light up too. Buttons are named by their place
+on an Xbox controller: the bottom face button is A, whatever is printed on it. It works while a game is in front. A
+trigger counts as pressed from half way. On the drawn controller the sticks move with yours and the triggers fill as
+you press them (a stick resting near the middle stays centered). It is off by default and reads nothing while off.
+
+- **Windows:** Xbox controllers and others that act like one.
+- **Linux:** any controller with a gamepad driver (Xbox, PlayStation and others), also one switched on after the app.
+  Most desktops let you read a controller as you are; if the switch says there is no permission, add yourself to the
+  `input` group as it says, then log out and back in.
+- **macOS:** Xbox, PlayStation and the other controllers macOS supports, and other gamepads macOS sees over USB or
+  Bluetooth, also one switched on after the app. Apple lists no permission for controllers. If a button of a less common
+  gamepad lights the wrong key, please [report it](https://github.com/nqble/keystroke-overlay/issues). macOS uses the Home button itself (Launchpad or the Games app); the app asks macOS to pass it on
+  too.
+
 You can still add a mouse overlay from another program as a second source in OBS, next to this one: for example the
 **input-overlay** OBS plugin, or **Zergatul.Obs.InputOverlay**. The two don't talk to each other; each draws its own part
 in its own look, and you place them side by side in OBS.
@@ -162,7 +180,7 @@ work**: the app refuses requests addressed to any name but `localhost`. That is 
 
 | Tab | What it does |
 |---|---|
-| **Layout** | Pick a keyboard, or **make your own** with **+ New layout** (up to 20), starting **Blank**, from a **Built-in** layout, **From a KLE file** (a keyboard you drew on keyboard-layout-editor.com) or, on Windows, **From a NohBoard file**. Drag the cards (or Alt+← / Alt+→) to reorder them; each card's **⋯** menu (or right-click) renames, moves, hides or deletes it (**Rename…** is for layouts you made). A card's picture shows the layout as you edited it, hidden keys left out. More keyboards (60%, 65%, 75%, 96%, ISO, Arrows, Numpad) and **WASD + mouse** (the WASD keys with a drawn mouse that lights up when the mouse input is on) wait under **Built-in** in the New layout popup. **Import… / Export…** share your layouts as a file. |
+| **Layout** | Pick a keyboard, or **make your own** with **+ New layout** (up to 20), starting **Blank**, from a **Built-in** layout, **From a KLE file** (a keyboard you drew on keyboard-layout-editor.com) or, on Windows, **From a NohBoard file**. Drag the cards (or Alt+← / Alt+→) to reorder them; each card's **⋯** menu (or right-click) renames, moves, hides or deletes it (**Rename…** is for layouts you made). A card's picture shows the layout as you edited it, hidden keys left out. More keyboards (60%, 65%, 75%, 96%, ISO, Arrows, Numpad), **WASD + mouse** (the WASD keys with a drawn mouse that lights up when the mouse input is on) and **Controller** (a drawn controller, lit by the controller input) wait under **Built-in** in the New layout popup. **Import… / Export…** share your layouts as a file. |
 | **Keys** | Show or hide individual keys, give any key a custom label (e.g. Space → `⎵` or `Jump`; it is saved as you type and shows on the key when you press Enter or click away), and **drag keys to move them** anywhere. Select several keys by dragging a box around them (or Ctrl-click; ⌘-click on a Mac), then move them together, nudge them with the arrow keys, **align** them or **space them evenly**; **Undo** and **Redo** step back through your changes. Drag the thin handles on any side of a selected key to make it **wider, narrower, taller or shorter** (or type its width and height), and drag the round handle at its top-right corner to **turn it** (or type its angle; 15° steps with Snap, in the keyboard's own shape only). **Snap** makes keys jump a quarter key, **Grid** shows faint dots, and **Hidden keys** shows or hides the keys you hid (dimmed); all three are remembered. X / Y fields give exact spots for a single key. **Layout style** switches between the keyboard's own shape and an **Even grid** (each keeps its own positions). **Close gaps** fills the holes hidden keys leave in a row: the keys to their right slide over. A **mouse** is drawn as a mouse: select it to choose its **Shape** (**Standard**, or **Gaming** with tilt, top buttons and side buttons on both sides). The Gaming mouse's **extra buttons** are the ones your mouse's own software sends as keys (often F13–F24; macOS has F13–F20): click one in the side panel, then press the key it sends (Esc cancels, Delete clears). It lights up with that key; an extra button with no key is dashed here and left out of the overlay. **Add ▾ → Mouse** puts a mouse on the layout you're using. Edits are saved automatically **per layout**; the **Reset ▾** menu puts labels, or the whole layout, back the way the layout file has them (you can undo it). |
 | **Style** | Pick a **theme**, or save your own look as a **preset**; then fine-tune colors, shape, text and size. **Text** is also where you add your own TTF / OTF / WOFF fonts, and where **Key labels** chooses between the letters your keyboard prints (**My keyboard**) and the layout file's own. |
 | **Animation** | A card per animation (hover one to see it), then speed, strength and easing. |
@@ -201,7 +219,7 @@ Under **General → Connection** (**Secure my OBS URL**) you can choose how lock
 Right-click the tray icon for quick actions without opening settings:
 
 - **Pause overlay** — instantly hides the overlay and stops sending keys (handy when typing a password on stream). Click again to resume. You can also set a key combination for it that works from any app, even in a game: **General → Pause shortcut** (off until you set one).
-- **Show** — **Keyboard**, **Mouse** and **Controller**: show or hide each on the overlay, for the current layout (the same as the eye button under the live preview's pause button). Mouse can be picked while **Show my mouse** is on; Controller once the app reads controllers.
+- **Show** — **Keyboard**, **Mouse** and **Controller**: show or hide each on the overlay, for the current layout (the same as the eye button under the live preview's pause button). Mouse can be picked while **Show my mouse** is on, Controller while **Show my controller** is on.
 - **Layout** — switch between layouts.
 - **Restart server** — restarts the overlay server if something gets stuck. OBS reconnects by itself.
 - **Update available** — only appears (at the very top, with a small orange dot on the tray icon) when a newer version exists. Click it to jump to **General → Updates**.

@@ -9,7 +9,7 @@
 // =====================================================================================================================
 import { applySavedAppTheme } from './app-themes.js';
 import { applySavedDevLook } from './devbuild-look.js';
-import { $, call, invoke } from './helpers.js';
+import { $, call, invoke, toast } from './helpers.js';
 import { openFirstRun } from './first-run.js';
 import { GitHubLink } from './github-link.js';
 import { paintAccess, setKeyboardAccess } from './keyboard-access.js';
@@ -23,7 +23,7 @@ import './popup.js'; // keyboard focus for every popup; loaded first so it watch
 import { showNotes } from './notes.js';
 import { showUpdateResult } from './update-popup.js';
 import { fitPreview, frame, previewReady, previewSrc, setPreviewHidden, updateObs } from './preview.js';
-import { PREVIEW_DRAW_MS, PREVIEW_WAIT_MS, reveal } from './reveal.js';
+import { DONE_RESET, PREVIEW_DRAW_MS, PREVIEW_WAIT_MS, reveal } from './reveal.js';
 import {
   appVersion,
   registry,
@@ -147,6 +147,7 @@ addEventListener('resize', () => {
   // the tray's words in this window's language; the app saves them only when they changed (tray_words.rs)
   invoke('set_tray_words', { words: words('appMenu') }).catch((problem) => console.error('app menu words', problem));
   await render();
+  if (new URLSearchParams(location.search).get('done') === DONE_RESET) toast(words('dialogs').resetDone);
   window.__uiReady = performance.timeOrigin + performance.now(); // read by the performance tests
   if (state.serverError) reveal();
   else {

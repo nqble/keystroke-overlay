@@ -104,12 +104,12 @@ pub fn set_update_badge(app: &AppHandle, available: bool) {
         "tray update indicator {}",
         if available { "shown" } else { "hidden" }
     ));
-    let _ = tray.set_icon(Some(if available {
-        icon
+    // The orange update dot needs color, so with it the icon is not a template (only macOS has templates)
+    let _ = if available {
+        tray.set_icon(Some(icon))
     } else {
-        crate::platform::tray_icon(&icon)
-    }));
-    crate::platform::set_tray_icon_template(&tray, !available);
+        tray.set_icon_templated(Some(crate::platform::tray_icon(&icon)))
+    };
     let _ = tray.set_tooltip(Some(tooltip_for(available)));
     if available {
         let _ = menu.insert(&item, 0);
@@ -195,9 +195,7 @@ pub fn refresh_tray_layouts(app: &AppHandle) {
     let all = server::layouts(&st.shared.paths);
     let order = st.shared.settings.read().unwrap()["layout"]["order"].clone();
     // the same layouts, in the same order, as the Layout tab (layout_order.rs)
-    for layout in crate::layout_order::shown_in_order(&all, &order) {
-        let id = layout["id"].as_str().unwrap_or("").to_string();
-        let name = layout["name"].as_str().unwrap_or(&id).to_string();
+    for (id, name) in crate::layout_order::menu_entries(&all, &order) {
         if let Ok(item) = CheckMenuItemBuilder::with_id(format!("layout:{id}"), name)
             .checked(id == cur)
             .build(app)
@@ -310,7 +308,7 @@ fn build_menu(app: &tauri::App, shared: &Shared) -> tauri::Result<TrayMenu> {
     })
 }
 
-/// The Layout submenu: every layout by name, the current one ticked.
+/// The Layout submenu: the layouts the Layout tab shows, in its order (layout_order.rs), the current one ticked.
 fn build_layout_menu(
     app: &tauri::App,
     shared: &Shared,
@@ -318,9 +316,8 @@ fn build_layout_menu(
 ) -> tauri::Result<(CheckItems, Submenu<tauri::Wry>)> {
     let cur_layout = current["layout"]["id"].as_str().unwrap_or("").to_string();
     let mut layout_items: CheckItems = Vec::new();
-    for layout in server::layouts(&shared.paths) {
-        let id = layout["id"].as_str().unwrap_or("").to_string();
-        let name = layout["name"].as_str().unwrap_or(&id).to_string();
+    let all = server::layouts(&shared.paths);
+    for (id, name) in crate::layout_order::menu_entries(&all, &current["layout"]["order"]) {
         let item = CheckMenuItemBuilder::with_id(format!("layout:{id}"), name)
             .checked(id == cur_layout)
             .build(app)?;
@@ -378,8 +375,7 @@ pub fn build(app: &tauri::App, shared: Arc<Shared>) -> tauri::Result<()> {
     worded.push(("update", Worded::Item(update_item.clone())));
 
     let tray = TrayIconBuilder::new()
-        .icon(crate::platform::tray_icon(&icon))
-        .icon_as_template(crate::platform::tray_icon_is_template())
+        .icon_templated(crate::platform::tray_icon(&icon))
         .tooltip(crate::app_info::NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)

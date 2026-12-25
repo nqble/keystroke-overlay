@@ -32,6 +32,8 @@ mod macos;
 mod macos_keys;
 #[cfg(target_os = "macos")]
 pub mod macos_labels;
+#[cfg(kani)]
+mod proof_overlay;
 #[cfg(windows)]
 mod rawinput;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -43,6 +45,7 @@ pub(crate) mod x11;
 #[cfg(target_os = "linux")]
 pub mod x11_labels;
 
+use crate::gamepad::AnalogEvent;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -289,6 +292,19 @@ pub struct Bus {
     watchers: AtomicUsize,
     /// The mouse capture while it is on (mouse/mod.rs): independent of the keyboard method, sending into the same stream.
     mouse: Mutex<Option<crate::mouse::Handle>>,
+    /// The controller capture while it is on (gamepad/mod.rs): likewise independent, into the same stream.
+    gamepad: Mutex<Option<crate::gamepad::Handle>>,
+    /// Stick and trigger values to the overlays (the `a` message), throttled by `gamepad::analog::dispatch`.
+    pub analog_tx: broadcast::Sender<AnalogEvent>,
+    /// The last value of each stick and trigger, for an overlay that connects or falls behind.
+    pub analog_last: Mutex<Vec<AnalogEvent>>,
+    analog_in: Sender<AnalogEvent>,
+}
+
+/// Held names still followed (not sent) while paused. Pause exists so typing stays off screen: keys and mouse buttons
+/// are forgotten, but controller buttons say nothing typed, and the stick and trigger values are kept the same way.
+fn kept_while_paused(code: &str) -> bool {
+    crate::gamepad::is_controller_name(code)
 }
 
 impl Bus {
@@ -296,11 +312,14 @@ impl Bus {
     /// send all happen under the `held` lock, and `set_paused` takes the same lock, so an event that arrives just as
     /// Pause is pressed can never slip through or leave a stuck key behind.
     fn forward(&self, event: KeyEvent) {
-        if !is_modifier_code(event.code) && !crate::mouse::is_mouse_name(event.code) {
+        // Mouse buttons and controller buttons prove nothing about keyboard capture (see `has_seen_keys`)
+        let is_other_device = crate::mouse::is_mouse_name(event.code) || crate::gamepad::is_controller_name(event.code);
+        if !is_modifier_code(event.code) && !is_other_device {
             self.keys_seen.store(true, Ordering::Relaxed);
         }
         let mut held = self.held.lock().unwrap();
-        if self.paused.load(Ordering::Relaxed) {
+        let paused = self.paused.load(Ordering::Relaxed);
+        if paused && !kept_while_paused(event.code) {
             return;
         }
         if event.down {
@@ -308,7 +327,21 @@ impl Bus {
         } else {
             held.remove(event.code);
         }
-        let _ = self.tx.send(event); // Err = no listeners; fine.
+        if !paused {
+            let _ = self.tx.send(event); // Err = no listeners; fine.
+        }
+    }
+
+    /// Pass one stick or trigger value on to the overlays (under the `held` lock, like `forward`). While paused it is
+    /// only remembered, not sent: a reader sends a value only when it changes, so a stick held still across Resume
+    /// would otherwise stay drawn at rest until it moved (the server sends a `snap` after the resume notice).
+    fn forward_analog(&self, event: AnalogEvent) {
+        let _held = self.held.lock().unwrap();
+        crate::gamepad::analog::remember(&mut self.analog_last.lock().unwrap(), event);
+        if self.paused.load(Ordering::Relaxed) {
+            return;
+        }
+        let _ = self.analog_tx.send(event); // Err = no listeners; fine.
     }
 
     /// Was keyboard access already on when the app started? See `allowed_at_start`.
@@ -321,12 +354,14 @@ impl Bus {
         self.keys_seen.load(Ordering::Relaxed)
     }
 
-    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key.
+    /// Pause or resume (tray "Pause overlay" and the pause button). Pausing forgets every held key and mouse button,
+    /// but keeps following the controller (`kept_while_paused`): the server sends it in a `snap` right after telling
+    /// the overlays they resumed, so a trigger held across the pause comes back filled and lit.
     pub fn set_paused(&self, paused: bool) {
         let mut held = self.held.lock().unwrap();
         self.paused.store(paused, Ordering::Relaxed);
         if paused {
-            held.clear();
+            held.retain(|code| kept_while_paused(code));
         }
     }
 
@@ -375,7 +410,48 @@ impl Bus {
         if let Some(handle) = mouse.take() {
             handle.stop();
         }
-        self.release_held_mouse();
+        self.release_held(crate::mouse::is_mouse_name);
+        Ok(())
+    }
+
+    /// Start or stop the mouse and controller captures as the settings say (`inputs`, off by default; nothing runs while
+    /// off): at start-up, and after a reset. One that can't start is named in the event log.
+    pub fn follow_inputs(&self, settings: &serde_json::Value) {
+        let wanted = |input: &str| settings["inputs"][input]["enabled"] == true;
+        let changes = [
+            ("mouse", wanted("mouse"), self.set_mouse(wanted("mouse"))),
+            ("controller", wanted("gamepad"), self.set_gamepad(wanted("gamepad"))),
+        ];
+        for (name, on, result) in changes {
+            match result {
+                Ok(()) if on => crate::debug::log(format!("{name} input on")),
+                Ok(()) => {}
+                Err(problem) => crate::debug::log(format!("{name} input could not start: {problem}")),
+            }
+        }
+    }
+
+    fn gamepad_output(&self) -> crate::gamepad::Output {
+        crate::gamepad::Output {
+            keys: self.ev_tx.clone(),
+            analog: self.analog_in.clone(),
+        }
+    }
+
+    /// Turn the controller capture on or off (gamepad/mod.rs), the same way as `set_mouse`. Off lets go of any
+    /// controller button still shown as held.
+    pub fn set_gamepad(&self, on: bool) -> Result<(), String> {
+        let mut gamepad = self.gamepad.lock().unwrap();
+        if on {
+            if gamepad.is_none() {
+                *gamepad = Some(crate::gamepad::start(self.gamepad_output())?);
+            }
+            return Ok(());
+        }
+        if let Some(handle) = gamepad.take() {
+            handle.stop();
+        }
+        self.release_held(crate::gamepad::is_controller_name);
         Ok(())
     }
 
@@ -384,15 +460,20 @@ impl Bus {
         self.mouse.lock().unwrap().is_some()
     }
 
-    /// Releases every mouse name still shown as held (a button down when the capture stopped would never get its release).
-    fn release_held_mouse(&self) {
+    /// Is the controller capture running?
+    pub fn gamepad_running(&self) -> bool {
+        self.gamepad.lock().unwrap().is_some()
+    }
+
+    /// Releases every held name of one input (a button down when its capture stopped would never get its release).
+    fn release_held(&self, is_this_input: fn(&str) -> bool) {
         let held: Vec<&'static str> = self
             .held
             .lock()
             .unwrap()
             .iter()
             .copied()
-            .filter(|code| crate::mouse::is_mouse_name(code))
+            .filter(|code| is_this_input(code))
             .collect();
         for code in held {
             let _ = self.ev_tx.send(KeyEvent { down: false, code });
@@ -441,6 +522,7 @@ impl Bus {
 pub fn start(method: Method) -> Arc<Bus> {
     let (btx, _) = broadcast::channel(256);
     let (ev_tx, rx) = channel::<KeyEvent>();
+    let (analog_in, analog_rx) = channel::<AnalogEvent>();
     let (source, error) = match Source::start(method, ev_tx.clone()) {
         Ok(s) => (Some(s), None),
         Err(e) => (None, Some(format!("{} couldn't start: {e}", method.label()))),
@@ -455,6 +537,10 @@ pub fn start(method: Method) -> Arc<Bus> {
         capture: Mutex::new(Capture { method, source, error }),
         watchers: AtomicUsize::new(0),
         mouse: Mutex::new(None),
+        gamepad: Mutex::new(None),
+        analog_tx: broadcast::channel(256).0,
+        analog_last: Mutex::new(Vec::new()),
+        analog_in,
     });
 
     let dispatch_bus = bus.clone();
@@ -466,14 +552,20 @@ pub fn start(method: Method) -> Arc<Bus> {
             }
         })
         .unwrap();
+    let analog_bus = bus.clone();
+    std::thread::Builder::new()
+        .name("analog-dispatch".into())
+        .spawn(move || crate::gamepad::analog::dispatch(analog_rx, |event| analog_bus.forward_analog(event)))
+        .unwrap();
     bus
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn test_bus() -> Bus {
+    /// A Bus with no capture running (also used by the tests in server.rs).
+    pub(crate) fn test_bus() -> Bus {
         test_bus_with_stream().0
     }
 
@@ -494,6 +586,10 @@ mod tests {
             }),
             watchers: AtomicUsize::new(0),
             mouse: Mutex::new(None),
+            gamepad: Mutex::new(None),
+            analog_tx: broadcast::channel(256).0,
+            analog_last: Mutex::new(Vec::new()),
+            analog_in: channel().0,
         };
         (bus, stream)
     }
@@ -578,6 +674,34 @@ mod tests {
     }
 
     #[test]
+    fn controller_buttons_held_across_a_pause_are_held_after_it() {
+        let bus = test_bus();
+        let mut overlay = bus.tx.subscribe();
+        for code in ["PadRT", "PadA", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        while overlay.try_recv().is_ok() {}
+        bus.set_paused(true);
+        bus.forward(KeyEvent {
+            down: false,
+            code: "PadA",
+        });
+        bus.forward(KeyEvent {
+            down: true,
+            code: "PadB",
+        });
+        assert!(overlay.try_recv().is_err(), "nothing passes while paused");
+        bus.set_paused(false);
+        let mut held: Vec<&str> = bus.held.lock().unwrap().iter().copied().collect();
+        held.sort_unstable();
+        assert_eq!(
+            held,
+            ["PadB", "PadRT"],
+            "the snap after Resume lights them; the key is forgotten"
+        );
+    }
+
+    #[test]
     fn nothing_from_the_mouse_gets_through_while_paused() {
         let bus = test_bus();
         let mut overlay = bus.tx.subscribe();
@@ -622,6 +746,95 @@ mod tests {
             .collect();
         released.sort_unstable();
         assert_eq!(released, ["MouseBack", "MouseLeft"]);
+    }
+
+    #[test]
+    fn after_a_reset_the_mouse_and_controller_are_off_and_let_go_of_their_buttons() {
+        let (bus, stream) = test_bus_with_stream();
+        #[cfg(windows)] // the systems' captures need a desktop; this one only registers a hidden window
+        bus.set_mouse(true).unwrap();
+        for code in ["MouseLeft", "PadA", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        bus.follow_inputs(&crate::settings::defaults());
+        assert!(!bus.mouse_running());
+        assert!(!bus.gamepad_running());
+        let released = stream.try_iter().filter(|event| !event.down).map(|event| event.code);
+        let mut released: Vec<&str> = released.collect();
+        released.sort_unstable();
+        assert_eq!(released, ["MouseLeft", "PadA"]);
+    }
+
+    #[test]
+    fn stick_values_reach_the_overlays_and_pausing_holds_them_back() {
+        use crate::gamepad::analog::{not_at_rest, AnalogState, Control, Reading};
+        let bus = test_bus();
+        let mut overlay = bus.analog_tx.subscribe();
+        let mut state = AnalogState::default();
+        let pushed = state.apply(Reading::Stick(Control::LeftStick, 1.0, 0.0)).unwrap();
+        bus.forward_analog(pushed);
+        assert_eq!(overlay.try_recv().unwrap(), pushed);
+        assert_eq!(
+            bus.analog_last.lock().unwrap().len(),
+            1,
+            "kept for an overlay that connects later"
+        );
+        bus.set_paused(true);
+        let moved = state.apply(Reading::Stick(Control::LeftStick, 0.0, -1.0)).unwrap();
+        bus.forward_analog(moved);
+        assert!(overlay.try_recv().is_err(), "nothing passes while paused");
+        bus.set_paused(false);
+        assert_eq!(
+            not_at_rest(&bus.analog_last.lock().unwrap()),
+            [moved.to_json()],
+            "the snapshot after Resume shows where the stick is now, though it hasn't moved since"
+        );
+    }
+
+    #[test]
+    fn a_control_let_go_while_paused_is_at_rest_after_resume() {
+        use crate::gamepad::analog::{not_at_rest, AnalogState, Control, Reading};
+        let bus = test_bus();
+        let mut state = AnalogState::default();
+        bus.forward_analog(state.apply(Reading::Trigger(Control::RightTrigger, 1.0)).unwrap());
+        bus.set_paused(true);
+        bus.forward_analog(state.apply(Reading::Trigger(Control::RightTrigger, 0.0)).unwrap());
+        bus.set_paused(false);
+        assert!(not_at_rest(&bus.analog_last.lock().unwrap()).is_empty());
+    }
+
+    #[test]
+    fn turning_the_controller_off_lets_go_of_its_buttons_and_leaves_the_rest_alone() {
+        let (bus, stream) = test_bus_with_stream();
+        for code in ["PadA", "PadLT", "MouseLeft", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        assert!(bus.set_gamepad(false).is_ok());
+        let mut released: Vec<&str> = stream
+            .try_iter()
+            .filter(|event| !event.down)
+            .map(|event| event.code)
+            .collect();
+        released.sort_unstable();
+        assert_eq!(released, ["PadA", "PadLT"]);
+    }
+
+    #[test]
+    fn the_controller_is_off_until_it_is_turned_on() {
+        let bus = test_bus();
+        assert!(!bus.gamepad_running());
+        assert!(bus.set_gamepad(false).is_ok()); // already off: nothing happens
+        assert!(!bus.gamepad_running());
+    }
+
+    #[test]
+    fn a_controller_does_not_count_as_proof_that_the_keyboard_works() {
+        let bus = test_bus();
+        bus.forward(KeyEvent {
+            down: true,
+            code: "PadA",
+        });
+        assert!(!bus.has_seen_keys());
     }
 
     #[test]

@@ -55,13 +55,33 @@ the mouse moves; on macOS its event tap is asked only for button presses and rel
 stays in memory, like keys, and Pause drops them too. While the mouse is off, nothing runs and nothing is registered.
 The check in `tools/check-privacy.mjs` fails the build if the code ever asks for the pointer's position or movement.
 
+On Windows, Linux and macOS the app can also show one **game controller** (off by default). With it on, the app also sees
+**which controller button is pressed or released** and **where its two sticks and two triggers are** (to move them on
+the drawn controller), in any program, and nothing else: never the controller's name, serial number, battery or motion
+sensors, and nothing is ever sent to the controller (no rumble, no lights). On Windows, Raw Input only wakes the app
+when a controller sends something; the app never reads that record itself, it then asks XInput for the buttons, sticks
+and triggers. On Linux the app opens the controllers in `/dev/input` **read-only** and asks the kernel for the buttons,
+the D-pad, the sticks and the triggers only. On macOS Apple's GameController framework calls the app when a
+controller changes, and the app reads only its buttons, D-pad, sticks and triggers; the parts of the library that read a
+controller's battery or motion or drive its lights and haptics aren't even built into the app. A controller
+GameController doesn't list is read through macOS's HID layer instead: the app asks only for game pads and joysticks
+(never keyboards or mice), opens them **shared** (never taking them from other apps), and reads their button, stick,
+trigger and D-pad values plus two numbers, the maker's and the product's, only to know which button is which; never the
+controller's name or serial number, and nothing is written to it. Which buttons are held and where the sticks are right
+now stays in memory, like keys, and is sent only to the overlay. **Pause** stops the sending, but the app keeps following
+the controller in memory (only what is held right now), so a button or stick you still hold is drawn right when you
+resume. Keys and mouse buttons are not followed: Pause drops those.
+While the controller is off, nothing runs, nothing is registered and no device is open. On macOS no permission is
+asked for (Apple documents none for game controllers; whether macOS ever asks for one before the HID fallback opens a
+game pad is still to be confirmed on a Mac); the Input Monitoring permission stays the keyboard's and the mouse's.
+
 Use **Pause overlay** (tray menu) whenever you are about to type something private on stream. While paused, the app
 forwards nothing at all.
 
 ## Where keystrokes go
 
 ```
-keyboard (and mouse buttons and wheel, if you turn that on)  ->  hook / Raw Input (Windows), XInput2 or the input devices (Linux), event tap (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
+keyboard (and mouse buttons and wheel, and controller buttons, sticks and triggers, if you turn them on)  ->  hook / Raw Input and XInput (Windows), XInput2 or the input devices (Linux), event tap, GameController and the HID layer (macOS)  ->  memory  ->  local web server (127.0.0.1)  ->  the overlay page in OBS
 ```
 
 Every step happens on your PC, in memory. When the key is released the event is gone. There is no step that writes
@@ -186,7 +206,7 @@ which is why these ways to check matter.
    - servers: `grep -rnE "bind\(|TcpListener" src-tauri/src` → only `server.rs`, bound to `127.0.0.1`
    - disk writes: `grep -rnE "fs::write|fs::copy|File::create|OpenOptions" src-tauri/src` → only settings, presets, fonts, layouts, files you export (to a place you pick), the crash note and the downgrade copy (`crash.rs`, `downgrade.rs`), and the Debug self-test's tiny
      `.write-test` file (two bytes), created and deleted at once (the unit tests in `settings/tests.rs` also match:
-     they write to scratch folders), never the keyboard, mouse or server code
+     they write to scratch folders), never the keyboard, mouse, controller or server code
    - logging: `grep -rnE "println!|eprintln!|dbg!|log::" src-tauri/src` → nothing
    - the pointer: `grep -rnE "GetCursorPos|MSLLHOOKSTRUCT|WH_MOUSE_LL|lLastX|lLastY|CGEventGetLocation|XI_RawMotion|root_x|event_x" src-tauri/src` → nothing (the mouse input reads buttons and the wheel only, `src-tauri/src/mouse/`)
 2. **Watch its sockets.** With the app running, `netstat -ano | findstr <its process id>` on Windows (the process id is in

@@ -25,7 +25,7 @@ and above all the privacy rule: **buttons and wheel notches only, never the poin
 - Which window or program was clicked.
 - Trackpad gestures (pinch, swipe) and smooth trackpad scrolling (see "Wheel").
 - Clicking on the overlay itself (OBS's browser source isn't clickable anyway).
-- Controllers: [controllers-gilrs.md](controllers-gilrs.md).
+- Controllers: [controllers.md](controllers.md).
 
 ## What rdev does, as a reference
 

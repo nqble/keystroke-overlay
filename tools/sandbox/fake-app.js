@@ -37,6 +37,8 @@
   };
   const chosen = STATES[stateName] ?? STATES.live;
   const systemName = params.get('platform') || (chosen.access ? 'macos' : 'windows');
+  // the systems with a controller reader (gamepad/mod.rs); any other answers "not available yet"
+  const SYSTEMS_WITH_CONTROLLERS = ['windows', 'linux', 'macos'];
 
   const NOTES =
     '### ✨ New\n- **Sandbox notes:** made up for the UI sandbox.\n\n### 🐛 Fixed\n- Nothing real was fixed here.';
@@ -231,14 +233,24 @@
     save_settings: ({ settings: saved }) => {
       settings = saved;
     },
+    reset_settings: async () => {
+      settings = structuredClone((await loaded)[0]);
+      setTimeout(() => emit('settings-changed'));
+      return `http://127.0.0.1:${window.__SANDBOX_OVERLAY_PORT__}/`;
+    },
     copy_text: ({ text }) => {
       window.__sandbox.copied = text;
     },
     // A new port or key gives a new link, like the app does; the header then asks to copy it again.
-    // the real command saves the setting only after the capture started; only Windows has one so far
+    // the real commands save the setting only after the capture started; the sandbox's mouse starts on Windows only
     set_mouse_input: ({ enabled }) => {
       if (enabled && systemName !== 'windows') throw new Error("Mouse buttons aren't available on this system yet.");
       settings.inputs.mouse.enabled = enabled;
+    },
+    set_gamepad_input: ({ enabled }) => {
+      if (enabled && !SYSTEMS_WITH_CONTROLLERS.includes(systemName))
+        throw new Error("Controllers aren't available on this system yet.");
+      settings.inputs.gamepad.enabled = enabled;
     },
     set_port: ({ port }) => `http://127.0.0.1:${port}/`,
     regenerate_link_key: () => `http://127.0.0.1:${window.__SANDBOX_OVERLAY_PORT__}/?key=sandbox${Date.now()}`,

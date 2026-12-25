@@ -64,14 +64,18 @@ mod load_and_save_tests {
     fn defaults_are_stable_under_sanitize() {
         assert_eq!(migrate(defaults()), defaults());
     }
+    /// The `inputs` section of a fresh install: every input besides the keyboard off.
+    fn default_inputs() -> Value {
+        json!({ "mouse": { "enabled": false }, "gamepad": { "enabled": false } })
+    }
     #[test]
-    fn the_mouse_input_is_off_by_default() {
-        assert_eq!(defaults()["inputs"], json!({ "mouse": { "enabled": false } }));
+    fn the_mouse_and_controller_inputs_are_off_by_default() {
+        assert_eq!(defaults()["inputs"], default_inputs());
     }
     #[test]
     fn settings_saved_before_the_inputs_existed_get_the_default() {
         let migrated = migrate(json!({ "version": 2, "layout": { "id": "wasd", "profiles": {} } }));
-        assert_eq!(migrated["inputs"], json!({ "mouse": { "enabled": false } }));
+        assert_eq!(migrated["inputs"], default_inputs());
     }
     #[test]
     fn the_mouse_switch_keeps_true_and_a_wrong_type_goes_back_to_off() {
@@ -98,7 +102,27 @@ mod load_and_save_tests {
             json!({ "mouse": "on" }),
         ] {
             let migrated = migrate(json!({ "version": 2, "inputs": hostile }));
-            assert_eq!(migrated["inputs"], json!({ "mouse": { "enabled": false } }));
+            assert_eq!(migrated["inputs"], default_inputs());
+        }
+    }
+    #[test]
+    fn the_controller_switch_keeps_true_and_a_wrong_type_goes_back_to_off() {
+        let on = migrate(json!({ "version": 2, "inputs": { "gamepad": { "enabled": true } } }));
+        assert_eq!(on["inputs"]["gamepad"]["enabled"], json!(true));
+        assert_eq!(
+            on["inputs"]["mouse"]["enabled"],
+            json!(false),
+            "the mouse keeps its own default"
+        );
+        for hostile in [
+            json!("yes"),
+            json!(1),
+            json!(null),
+            json!([true]),
+            json!({ "on": true }),
+        ] {
+            let migrated = migrate(json!({ "version": 2, "inputs": { "gamepad": { "enabled": hostile } } }));
+            assert_eq!(migrated["inputs"]["gamepad"]["enabled"], json!(false));
         }
     }
     #[test]

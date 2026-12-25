@@ -9,9 +9,10 @@ import { FromKleFile, FromNohBoardFile, KLE_WORDS, pickLayoutFile } from './kle-
 import { otherLayouts, shownLayouts } from './layout-order.js';
 import { OtherLayouts } from './other-layouts.js';
 import { dialog } from './popup.js';
-import { changed, frame, previewSrc, updateObs } from './preview.js';
+import { changed } from './preview.js';
+import { DONE_RESET, reloadWindow } from './reveal.js';
 import { render } from './settings.js';
-import { MAX_LAYOUTS, platform, settings, layouts, setLayouts, setObsUrl, setSelectedKey, setTab } from './state.js';
+import { MAX_LAYOUTS, platform, settings, layouts, setLayouts, setSelectedKey, setTab } from './state.js';
 import { TEXT } from './text.js';
 import { words } from './words.js';
 
@@ -166,13 +167,15 @@ export function confirmDialog({ title, body, confirmLabel, test, onConfirm }) {
   });
 }
 
+/**
+ * Reset all settings, after asking. The window then loads again: its theme, its language and the switches on screen all
+ * still show the old settings.
+ */
 export function resetDialog() {
   const reset = async () => {
     try {
-      setObsUrl(await invoke('reset_settings'));
-      frame.src = previewSrc();
-      updateObs();
-      toast(WORDS.resetDone);
+      await invoke('reset_settings');
+      reloadWindow('general', DONE_RESET);
       return true;
     } catch (error) {
       toast(String(error), true);
@@ -181,7 +184,7 @@ export function resetDialog() {
   };
   dialog({
     title: WORDS.resetTitle,
-    body: [el('p', { textContent: TEXT.resetBodyWhatChanges }), el('p', { textContent: TEXT.resetBodyLinkNote })],
+    body: [el('p', { textContent: TEXT.resetBodyWhatChanges })],
     buttons: [
       { label: WORDS.cancel, test: 'dialog-cancel' },
       { label: WORDS.resetConfirm, test: 'dialog-reset-confirm', danger: true, run: reset },

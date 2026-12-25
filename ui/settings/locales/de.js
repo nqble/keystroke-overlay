@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -573,7 +575,6 @@ export default {
     layoutLimitReached: 'Es sind maximal {max} Layouts zulässig. Löschen Sie eines, um ein weiteres hinzuzufügen.',
     resetBodyWhatChanges:
       'Alle Optionen werden auf ihre Standardwerte zurückgesetzt. Ihre Layouts, Voreinstellungen, Schriftarten und der Port bleiben erhalten.',
-    resetBodyLinkNote: 'Falls der sichere Link aktiviert war, kopieren Sie die OBS-URL erneut in OBS.',
     manualInstall:
       'Installieren Sie diese Anwendung manuell: Laden Sie sie von GitHub herunter, beenden Sie die Anwendung und führen Sie sie anschließend aus.',
     noKeySelected: 'Keine Taste ausgewählt',
@@ -685,6 +686,11 @@ export default {
     title: 'Maus',
     switch: 'Meine Maus anzeigen',
     note: 'Klicks und das Mausrad werden in Layouts mit Maus angezeigt (Registerkarte „Tasten“ → „Hinzufügen“ setzt eine Maus in jedes Layout). Die App erkennt zu keinem Zeitpunkt, wo sich Ihr Mauszeiger befindet.',
+  },
+  generalGamepad: {
+    title: 'Controller',
+    switch: 'Meinen Controller anzeigen',
+    note: 'Tasten eines Spielecontrollers, benannt wie bei einem Xbox-Controller, in Layouts mit einem Controller (fügen Sie unter „Neues Layout“ auf der Registerkarte „Layout“ einen Controller aus den integrierten Optionen hinzu).',
   },
   generalObsScenes: {
     title: 'OBS-Szenen',

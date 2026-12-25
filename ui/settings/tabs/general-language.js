@@ -7,7 +7,7 @@ import { useId } from '../blocks.js';
 import { invoke } from '../helpers.js';
 import { html, useEffect, useState } from '../html.js';
 import { saveNow } from '../preview.js';
-import { hideWindow } from '../reveal.js';
+import { reloadWindow } from '../reveal.js';
 import { settings } from '../state.js';
 import { words } from '../words.js';
 
@@ -20,10 +20,7 @@ const ownName = (/** @type {string} */ code) => new Intl.DisplayNames([code], { 
 async function switchLanguage(code) {
   settings.general.language = code;
   await saveNow();
-  await hideWindow(); // fade out first, so the reload is one dark moment, not a page rebuilding itself in view
-  const again = new URL(location.href);
-  again.searchParams.set('tab', 'general');
-  location.replace(again);
+  await reloadWindow('general');
 }
 
 export function LanguageRow() {

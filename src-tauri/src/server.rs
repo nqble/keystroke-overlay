@@ -5,6 +5,8 @@
 //! * Host/Origin checks stop DNS-rebinding and other websites from opening
 //!   the WebSocket and watching your keystrokes.
 
+use crate::gamepad::analog::not_at_rest;
+use crate::gamepad::AnalogEvent;
 use crate::keyboard::{Bus, KeyEvent};
 use crate::settings::{public_settings, Paths};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -386,13 +388,30 @@ fn cfg_msg(st: &St, kind: &str) -> Message {
             .into(),
     )
 }
+/// A stick or trigger value: the `a` message (docs/PROTOCOL.md).
+fn analog_msg(event: AnalogEvent) -> Message {
+    Message::Text(event.to_json().to_string().into())
+}
+/// Everything held right now, for a page that connects or fell behind: the keys, and the sticks and triggers not at
+/// rest (`analog`, the same objects as `a` messages; older pages ignore the field).
 fn snapshot(st: &St) -> Message {
-    let held: Vec<&str> = if st.shared.bus.paused.load(Ordering::Relaxed) {
-        vec![]
-    } else {
-        st.shared.bus.held.lock().unwrap().iter().copied().collect()
-    };
-    Message::Text(json!({ "t": "snap", "down": held }).to_string().into())
+    let bus = &st.shared.bus;
+    if bus.paused.load(Ordering::Relaxed) {
+        return Message::Text(json!({ "t": "snap", "down": [], "analog": [] }).to_string().into());
+    }
+    let held: Vec<&str> = bus.held.lock().unwrap().iter().copied().collect();
+    let analog = not_at_rest(&bus.analog_last.lock().unwrap());
+    Message::Text(
+        json!({ "t": "snap", "down": held, "analog": analog })
+            .to_string()
+            .into(),
+    )
+}
+
+/// What a page is told as it connects: the settings and the pause state, then the keys held. OBS keeps its page open while
+/// the app restarts, so the page may have missed a change; a page still paused from before would also ignore the `snap`.
+fn welcome(st: &St) -> [Message; 2] {
+    [cfg_msg(st, "cfg"), snapshot(st)]
 }
 
 /// One task per connected overlay. Sleeps until a key event/config change.
@@ -400,12 +419,17 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
     let _overlay_count = counted.then(|| OverlayCount::start(&st.shared.overlays));
     let _watch = st.shared.bus.watch_guard(); // the keyboard-hook watch runs while a page is connected
     let mut keys = st.shared.bus.tx.subscribe();
+    let mut analog = st.shared.bus.analog_tx.subscribe();
     let mut cfg = st.shared.cfg_tx.subscribe();
     let mut shutdown = st.sd.clone();
-    if sock.send(snapshot(&st)).await.is_err() {
-        return;
+    let mut pause = PauseWatch::new(st.shared.bus.paused.load(Ordering::Relaxed));
+    for message in welcome(&st) {
+        if sock.send(message).await.is_err() {
+            return;
+        }
     }
     loop {
+        let mut resumed = false;
         let msg = tokio::select! {
             key_result = keys.recv() => match key_result {
                 Ok(_) if st.shared.bus.paused.load(Ordering::Relaxed) => continue,
@@ -413,10 +437,20 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
                 Err(broadcast::error::RecvError::Lagged(_)) => snapshot(&st), // resync, no stuck keys
                 Err(_) => break,
             },
-            cfg_result = cfg.recv() => match cfg_result {
-                Ok(kind) => cfg_msg(&st, kind),
-                Err(broadcast::error::RecvError::Lagged(_)) => cfg_msg(&st, "cfg"),
+            analog_result = analog.recv() => match analog_result {
+                Ok(_) if st.shared.bus.paused.load(Ordering::Relaxed) => continue,
+                Ok(event) => analog_msg(event),
+                Err(broadcast::error::RecvError::Lagged(_)) => snapshot(&st), // resync to the latest values
                 Err(_) => break,
+            },
+            cfg_result = cfg.recv() => {
+                let kind = match cfg_result {
+                    Ok(kind) => kind,
+                    Err(broadcast::error::RecvError::Lagged(_)) => "cfg",
+                    Err(_) => break,
+                };
+                resumed = pause.just_resumed(kind, st.shared.bus.paused.load(Ordering::Relaxed));
+                cfg_msg(&st, kind)
             },
             incoming = sock.recv() => match incoming { Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break, _ => continue },
             _ = shutdown.changed() => break,
@@ -424,6 +458,34 @@ async fn client(mut sock: WebSocket, st: St, counted: bool) {
         if sock.send(msg).await.is_err() {
             break;
         }
+        // After the notice that says "resumed", on this same socket so the page has already left its paused state:
+        // the sticks and triggers held still across the pause (see `Bus::set_paused`).
+        if resumed && sock.send(snapshot(&st)).await.is_err() {
+            break;
+        }
+    }
+}
+
+/// Notices when an overlay is told the pause ended. A value sent on the stick stream could reach the page before the
+/// `cfg` message that ends its pause, and the page would drop it, so a resume is followed by a `snap` instead.
+struct PauseWatch {
+    was_paused: bool,
+}
+
+impl PauseWatch {
+    fn new(paused: bool) -> PauseWatch {
+        PauseWatch { was_paused: paused }
+    }
+
+    /// Call with each notice sent to the page and the pause state now: true when it tells the page a pause ended. An
+    /// `assets` notice says nothing about the pause, so the page still thinks it is paused after it.
+    fn just_resumed(&mut self, kind: &str, paused: bool) -> bool {
+        if kind == "assets" {
+            return false;
+        }
+        let resumed = self.was_paused && !paused;
+        self.was_paused = paused;
+        resumed
     }
 }
 
@@ -441,6 +503,63 @@ mod tests {
         let _client = tokio::net::TcpSocket::new_v4().unwrap().connect(address).await.unwrap();
         let (connection, _) = listener.accept().await;
         assert!(connection.nodelay().unwrap());
+    }
+
+    #[test]
+    fn only_the_notice_that_ends_a_pause_is_followed_by_a_snapshot() {
+        let mut pause = PauseWatch::new(false);
+        assert!(!pause.just_resumed("cfg", false), "a settings change while running");
+        assert!(!pause.just_resumed("cfg", true), "pausing");
+        assert!(!pause.just_resumed("cfg", true), "a settings change while paused");
+        assert!(pause.just_resumed("cfg", false), "resuming");
+        assert!(!pause.just_resumed("cfg", false), "the next settings change");
+        assert!(
+            PauseWatch::new(true).just_resumed("cfg", false),
+            "connected while paused, then resumed"
+        );
+        let mut pause = PauseWatch::new(true);
+        assert!(
+            !pause.just_resumed("assets", false),
+            "a layout added just as the pause ends"
+        );
+        assert!(pause.just_resumed("cfg", false), "the notice that tells the page");
+    }
+
+    /// A server state with no capture running and these settings.
+    fn test_state(settings: Value) -> St {
+        let shared = Shared {
+            bus: Arc::new(crate::keyboard::tests::test_bus()),
+            settings: RwLock::new(settings),
+            paths: Paths {
+                root: std::env::temp_dir(),
+            },
+            cfg_tx: broadcast::channel(8).0,
+            overlays: watch::channel(0).0,
+        };
+        St {
+            shared: Arc::new(shared),
+            port: 7878,
+            sd: watch::channel(false).1,
+        }
+    }
+
+    #[test]
+    fn a_page_that_connects_hears_the_settings_and_the_pause_state_before_the_held_keys() {
+        // OBS keeps its page open while the app restarts: what changed meanwhile (a pause ends with the app) must reach
+        // it, and before the `snap`, which a page that still thinks it is paused would ignore.
+        let st = test_state(crate::settings::defaults());
+        let told: Vec<Value> = welcome(&st)
+            .iter()
+            .map(|message| serde_json::from_str(message.to_text().unwrap()).unwrap())
+            .collect();
+        let kinds: Vec<&Value> = told.iter().map(|message| &message["t"]).collect();
+        assert_eq!(kinds, ["cfg", "snap"]);
+        assert_eq!(told[0]["paused"], false);
+        assert_eq!(told[0]["s"]["layout"]["id"], "tkl");
+        assert!(
+            told[0]["s"]["general"]["linkKey"].is_null(),
+            "never the secure link's key"
+        );
     }
 
     #[test]

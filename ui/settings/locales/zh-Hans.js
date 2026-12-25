@@ -6,7 +6,6 @@ export const made = {
   sources: {
     'shared.layoutLimitReached': '7f69ea0d',
     'shared.resetBodyWhatChanges': 'fb21a7c1',
-    'shared.resetBodyLinkNote': '7201565d',
     'shared.manualInstall': 'de8879bb',
     'shared.noKeySelected': 'ed1dd0f8',
     'shared.inspectorTip': 'edc5a2a9',
@@ -97,6 +96,9 @@ export const made = {
     'generalMouse.title': '55c15208',
     'generalMouse.switch': '0a75fbc9',
     'generalMouse.note': '953e2443',
+    'generalGamepad.title': '31df66dc',
+    'generalGamepad.switch': 'da9695a4',
+    'generalGamepad.note': '84dc460d',
     'generalObsScenes.title': '1933fae8',
     'generalObsScenes.enabled': '40227b6a',
     'generalObsScenes.note': 'b8753097',
@@ -562,7 +564,6 @@ export default {
   shared: {
     layoutLimitReached: '{max} 布局为最多允许数量。删除一个即可添加另一个。',
     resetBodyWhatChanges: '所有选项都将恢复为默认值。您的布局、预设、字体和端口将被保留。',
-    resetBodyLinkNote: '如果安全链接已开启，请再次将 OBS URL 复制到 OBS 中。',
     manualInstall: '手动安装此版本：从 GitHub 下载，退出应用，然后运行它。',
     noKeySelected: '未选择按键',
     inspectorTip: '点击按键可为其添加标签或将其隐藏。',
@@ -656,6 +657,11 @@ export default {
     title: '鼠标',
     switch: '显示我的鼠标',
     note: '在带鼠标的布局中显示点击和滚轮操作（“按键”选项卡 →“添加”可为任意布局添加鼠标）。本应用始终无法获取您的光标位置。',
+  },
+  generalGamepad: {
+    title: '控制器',
+    switch: '显示我的控制器',
+    note: '在布局中使用控制器时，以 Xbox 控制器上的名称显示单个游戏控制器的按键（在“布局”选项卡的新布局中，从“内置”添加“控制器”）。',
   },
   generalObsScenes: {
     title: 'OBS 场景',
