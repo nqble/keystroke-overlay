@@ -126,6 +126,35 @@ check(
   (await state()).mouseRunning === false && (await state()).settings.inputs.mouse.enabled === false,
 );
 
+// ------------------------------------------------------------ Add in the Keys tab: a mouse on a layout without one
+const addedMouse = async () => {
+  const { layout } = (await state()).settings;
+  return layout.profiles[layout.id]?.addedDevices?.Mouse;
+};
+const mouseBlocks = () => p.q(`document.querySelectorAll('${byTest('key-cell', '[data-code="Mouse"]')}').length`);
+await p.ev(`document.querySelector('${byTest('tab', '[data-tab="keys"]')}').click()`);
+await sleep(1000);
+check('the layout in use has no mouse at first', (await mouseBlocks()) === 0 && !(await addedMouse()));
+await p.ev(`document.querySelector('${byTest('keys-add-menu')}').click()`);
+await sleep(300);
+await p.ev(`document.querySelector('${byTest('keys-add-mouse')}').click()`);
+await sleep(1500);
+check('Add > Mouse puts one mouse on the layout and saves it', (await mouseBlocks()) === 1 && !!(await addedMouse()));
+check(
+  'it turns the mouse input on, and that is saved too',
+  (await state()).mouseRunning === true && (await state()).settings.inputs.mouse.enabled === true,
+);
+const added = await run('click', 1);
+check('clicks reach the overlay', same(added, ['+MouseLeft', '-MouseLeft']), added.join(' '));
+await p.ev(
+  `document.querySelector('${byTest('key-cell', '[data-code="Mouse"]')}').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))`,
+);
+await sleep(1000);
+check('Delete takes the added mouse off again', (await mouseBlocks()) === 0 && !(await addedMouse()));
+await p.invoke('set_mouse_input', { enabled: false });
+await p.ev(`document.querySelector('${byTest('tab', '[data-tab="general"]')}').click()`);
+await sleep(500);
+
 // ------------------------------------------------------------ the Controller card: off by default, on, off, no thread left
 const gamepadSwitch = `document.querySelector('${byTest('gamepad-switch')}')`;
 const gamepadSwitchOn = () => p.q(`${gamepadSwitch}?.getAttribute('aria-checked') === 'true'`);
