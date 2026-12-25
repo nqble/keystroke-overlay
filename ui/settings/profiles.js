@@ -1,6 +1,7 @@
 // =====================================================================================================================
 //  Per-layout key edits: hidden keys, labels and moved keys, stored in settings.layout.profiles[layoutId].
 // =====================================================================================================================
+import { keysWithDevices } from './added-devices.js';
 import { settings, layouts } from './state.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -26,7 +27,14 @@ export const MAX_KEY_WIDTH = 100;
 export const MAX_ANGLE = 180;
 export const ANGLE_SNAP = 15;
 
-export const curLayout = () => layouts.find((l) => l.id === settings.layout.id) ?? layouts[0];
+/** The layout with the devices the person added to it (added-devices.js) among its keys. */
+export function withAddedDevices(layout) {
+  const added = settings.layout.profiles?.[layout?.id]?.addedDevices;
+  return added ? { ...layout, keys: keysWithDevices(layout.keys, added) } : layout;
+}
+
+/** The layout in use, added devices included. */
+export const curLayout = () => withAddedDevices(layouts.find((l) => l.id === settings.layout.id) ?? layouts[0]);
 
 /** Which layout style a saved profile uses: "grid" when chosen, otherwise the default "shape". */
 export const styleOf = (profile) => (profile?.layoutStyle === 'grid' ? 'grid' : 'shape');
@@ -42,6 +50,7 @@ export const viewProf = (id = curLayout()?.id) => {
   return {
     disabledKeys: profile?.disabledKeys ?? [],
     labels: profile?.labels ?? {},
+    hiddenInputs: profile?.hiddenInputs ?? [],
     layoutStyle: style,
     positions: edits.positions ?? {},
     sizes: edits.sizes ?? {},
@@ -79,6 +88,37 @@ export const editSizes = () => (editStyle().sizes ??= {});
 /** The angles of turned keys (the shape style only), for changing. */
 const editRotations = () => (editStyle().rotations ??= {});
 
+/** Put a device (its block name, Mouse) on the current layout: `place` is { x, y, w, h } in keys. */
+export function addDevice(code, place) {
+  const profile = editProf();
+  profile.addedDevices = { ...profile.addedDevices, [code]: place };
+}
+
+/** Make a device of the current layout show again, whether it was hidden by itself or with its whole input. */
+export function showDevice(code, input) {
+  const profile = editProf();
+  profile.disabledKeys = profile.disabledKeys.filter((hidden) => hidden !== code);
+  if (profile.hiddenInputs) profile.hiddenInputs = profile.hiddenInputs.filter((hidden) => hidden !== input);
+  if (!profile.hiddenInputs?.length) delete profile.hiddenInputs;
+  tidyProf();
+}
+
+/** Take added devices off the current layout again, with every edit of them. Returns the codes it removed. */
+export function removeAddedDevices(codes) {
+  const profile = editProf();
+  const removed = codes.filter((code) => profile.addedDevices?.[code]);
+  for (const code of removed) {
+    delete profile.addedDevices[code];
+    delete profile.labels[code];
+    delete profile.deviceDrawings?.[code];
+    if (code === 'Mouse') delete profile.deviceKeys; // only a mouse drawing has extra buttons
+    for (const edits of Object.values(profile.styles ?? {})) for (const part of EDIT_PARTS) delete edits[part]?.[code];
+  }
+  profile.disabledKeys = profile.disabledKeys.filter((code) => !removed.includes(code));
+  tidyProf();
+  return removed;
+}
+
 /** The parts of a layout style's edits, each keyed by key code. */
 const EDIT_PARTS = ['positions', 'sizes', 'rotations'];
 
@@ -99,6 +139,7 @@ function hasEdits(profile) {
     profile.disabledKeys?.length > 0 ||
     Object.keys(profile.labels ?? {}).length > 0 ||
     profile.layoutStyle === 'grid' ||
+    Object.keys(profile.addedDevices ?? {}).length > 0 ||
     Object.keys(profile.deviceDrawings ?? {}).length > 0 ||
     Object.keys(profile.deviceKeys ?? {}).length > 0 ||
     editedStyle
@@ -122,6 +163,8 @@ export function tidyProf() {
     if (!Object.keys(edits).length) delete profile.styles[style];
   }
   if (profile.styles && !Object.keys(profile.styles).length) delete profile.styles;
+  if (!Object.keys(profile.addedDevices ?? {}).length) delete profile.addedDevices;
+  if (!Object.keys(profile.deviceDrawings ?? {}).length) delete profile.deviceDrawings;
   // the inputs hidden with the eye button (eye-button.js) live in the profile too but aren't an edit of the layout:
   // they don't make it "customized", and a profile holding them is kept
   const hidesInputs = profile.hiddenInputs?.length > 0;

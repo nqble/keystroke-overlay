@@ -1053,6 +1053,18 @@ mod layout_key_tests {
     }
 
     #[test]
+    fn a_version_6_file_moves_up_unchanged_and_an_added_mouse_survives_a_round_trip() {
+        let place = json!({ "x": 19.0, "y": 1.75, "w": 1.88, "h": 3.0 });
+        let saved = json!({ "version": 6, "layout": { "id": "tkl", "profiles": { "tkl": {
+            "disabledKeys": ["KeyW"], "labels": {}, "addedDevices": { "Mouse": place }
+        } } } });
+        let migrated = migrate(saved);
+        assert_eq!(migrated["version"], json!(CURRENT_VERSION));
+        assert_eq!(migrated["layout"]["profiles"]["tkl"]["disabledKeys"], json!(["KeyW"]));
+        assert_eq!(migrated["layout"]["profiles"]["tkl"]["addedDevices"]["Mouse"], place);
+        assert_eq!(migrate(migrated.clone()), migrated);
+    }
+    #[test]
     fn a_version_5_file_keeps_its_device_choices_on_the_way_up() {
         let profile = json!({
             "disabledKeys": [], "labels": {},

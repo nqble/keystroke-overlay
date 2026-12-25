@@ -63,7 +63,7 @@ keystroke-overlay/
 │       ├── debug.rs        the in-memory event log (important events always, details in Debug mode), health snapshot, test switches (docs/DEBUGGING.md)
 │       ├── crash.rs        the crash note: where the last run crashed, read and deleted at the next start
 │       ├── hotkeys.rs      the optional global pause shortcut (registers only the one the user set)
-│       ├── device_keys.rs  a layout's drawn-device choices: the shape (deviceDrawings) and extra buttons' keys (deviceKeys), cleaned
+│       ├── device_keys.rs  a layout's drawn-device choices: the shape (deviceDrawings), extra buttons' keys (deviceKeys) and devices added to it (addedDevices), cleaned
 │       ├── input_kinds.rs  showing or hiding a whole input per layout (hiddenInputs): cleaning, and the tray's Show menu
 │       ├── key_labels.rs   key labels that follow the user's keyboard language and the system's own key names (style.keyLabels)
 │       ├── key_angles.rs   turned keys: cleaning a layout key's `r` and a profile's `rotations` (key rotation, being built)
@@ -83,7 +83,7 @@ keystroke-overlay/
     │   ├── layouts/*.json     one file per keyboard layout
     │   ├── animations/*.js    one file per animation
     │   ├── themes/*.js        one file per built-in theme
-    │   └── registry.js, overlay.js, overlay.css, index.html, fit.js (fit in the OBS box), turn.js (turned keys: angle and covered box), structure.js (when the keys are rebuilt), input-kinds.js (which input a key belongs to, for hiding a whole input), devices.js and devices/*.svg (drawn mice and controllers), lit-elements.js (what lights for each key code: a key and any drawn part with that code), taps.js (a tap, such as a wheel notch or PrintScreen, shows for at least 100 ms), obs-source.js (OBS scene rules, inside OBS only)
+    │   └── registry.js, overlay.js, overlay.css, index.html, fit.js (fit in the OBS box), turn.js (turned keys: angle and covered box), structure.js (when the keys are rebuilt), input-kinds.js (which input a key belongs to, for hiding a whole input), devices.js and devices/*.svg (drawn mice and controllers), added-devices.js (devices the person added to a layout), lit-elements.js (what lights for each key code: a key and any drawn part with that code), taps.js (a tap, such as a wheel notch or PrintScreen, shows for at least 100 ms), obs-source.js (OBS scene rules, inside OBS only)
     ├── globals.d.ts      type hints for npm run check:types (window.__TAURI__ and friends)
     └── settings/         the settings window: plain ES modules, one job per file (settings.js is the entry point)
         ├── index.html     the window's page; logo.png
@@ -99,6 +99,8 @@ keystroke-overlay/
         ├── controls.js    CONTROLS: the table that draws every slider, color picker and dropdown
         ├── preview.js     saving a change, the live preview, the OBS address bar
         ├── profiles.js    per-layout key edits: hidden keys, labels, moved and resized keys; the snap helpers
+        ├── added-devices.js  a mouse added to any layout, as plain logic: the layout with it, where it goes (tested)
+        ├── mouse-input.js turning the mouse input on or off (General → Mouse, and Add in the Keys tab)
         ├── popup.js       the shared popup: keyboard focus for every popup, and dialog()
         ├── dialogs.js     New layout (Start from: Blank, Built-in, From a KLE file, From a NohBoard file on Windows) and Reset all settings, built on popup.js
         ├── obs-scenes-popup.js  the Edit scenes popup (General → OBS scenes); its row rules in obs-scene-rules.js
@@ -143,7 +145,7 @@ keystroke-overlay/
         └── tabs/          one file per tab (layout, keys, style, animation, general; the Debug-only tab is debug/; layout-card.js, style-*.js and general-*.js are
                            parts of those); index.js lists them in order
             The Keys tab is several files: keys.js (the tab, its heading, hint line and shortcuts), keys-toolbar.js (the
-            toolbar: history, Snap, Grid, Hidden keys, Close gaps, Reset; also nudging), keys-inspector.js (the panel on
+            toolbar: history, Add (keys-add.js), Snap, Grid, Hidden keys, Close gaps, Reset; also nudging), keys-inspector.js (the panel on
             the right: show, label, size and place of the selected keys; keys-device.js adds a drawn mouse's Shape and extra buttons), keys-arrange.js (the movement maths, plain functions with unit tests)
             and keys-history.js (undo and redo). The keyboard itself is the editor in editor/ ([design/key-editor.md](design/key-editor.md)):
             editor.js builds the board once (loaded the first time the Keys tab opens) and keeps it alive, so zoom, pan and the

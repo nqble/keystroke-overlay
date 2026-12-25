@@ -152,7 +152,7 @@ check(
   'the toolbar groups are named for assistive technology',
   (await p.q(
     `[...document.querySelectorAll('${byTest('key-tool-group')}')].map(g => g.getAttribute('aria-label')).join('|')`,
-  )) === 'History|View|Tidy',
+  )) === 'History|Add|View|Tidy',
 );
 check(
   'the status line is announced politely when it changes',

@@ -7,12 +7,12 @@ Where user files live: `%APPDATA%\com.keyoverlay.app\` on Windows, `~/Library/Ap
 Mac, `~/.local/share/com.keyoverlay.app` on Linux (General → Advanced → Open data folder).
 
 ## Settings (`settings.json`)
-Versioned (`"version": 6` for a drawn device's shape and extra-button keys, which only adds `deviceDrawings` and `deviceKeys`; 5 for turned keys, which only adds `rotations`; 4 from v2.0, which only adds settings; 3 from v1.3.0; 2 in v1.2.x) and migrated on load; see [decision 0007](decisions/0007-versioned-settings-with-migrations.md).
+Versioned (`"version": 7` for a mouse added to any layout, which only adds `addedDevices`; 6 for a drawn device's shape and extra-button keys, which only adds `deviceDrawings` and `deviceKeys`; 5 for turned keys, which only adds `rotations`; 4 from v2.0, which only adds settings; 3 from v1.3.0; 2 in v1.2.x) and migrated on load; see [decision 0007](decisions/0007-versioned-settings-with-migrations.md).
 The defaults live in `defaults()` in `src-tauri/src/settings.rs`, which is the single source of truth. Shape:
 
 ```jsonc
 {
-  "version": 6,
+  "version": 7,
   "general": { "port": 7878, "autostart": false, "minimizeToTray": true, "openOnLaunch": true,
                "autoCheckUpdates": true, "inputMethod": "hook",            // "hook" | "rawinput"
                "secureLink": false, "linkKey": "", "updateChannel": "stable", // "stable" | "latest"
@@ -49,6 +49,7 @@ when chosen), and keeps each style's edits under `styles`:
   "hiddenInputs": ["keyboard"],                                    // whole inputs hidden on the overlay (the eye button); omitted when none
   "deviceDrawings": { "Mouse": "mouse-gaming" },                   // the drawing a device block shows instead of the layout file's; omitted when none
   "deviceKeys": { "side3": "F13" },                                // the key each extra button (a drawing's data-slot) lights up with; omitted when none
+  "addedDevices": { "Mouse": { "x": 19, "y": 1.75, "w": 1.88, "h": 3 } }, // devices put on the layout with Add in the Keys tab: place and size in keys; omitted when none
   "styles": {
     "shape": { "positions": { "KeyW": { "x": 1.25, "y": 0 } },     // where keys were dragged to, in key units
                "sizes":     { "Space": { "w": 4.5 }, "KeyW": { "h": 2 } },   // how wide and tall keys were made (w, h or both), in key sizes

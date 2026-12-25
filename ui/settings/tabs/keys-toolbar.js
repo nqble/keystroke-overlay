@@ -1,6 +1,6 @@
 // =====================================================================================================================
-//  The toolbar above the keyboard in the Keys tab (Preact): undo and redo, the Snap, Grid and Hidden keys switches, Close
-//  gaps and the Reset menu, and a status line. keys.js puts it on the page. Moving, aligning and spacing keys is done in
+//  The toolbar above the keyboard in the Keys tab (Preact): undo and redo, Add (keys-add.js), the Snap, Grid and Hidden
+//  keys switches, Close gaps and the Reset menu, and a status line. keys.js puts it on the page. Moving, aligning and spacing keys is done in
 //  editor/arrange-bar.js (the bar that floats above the selection); the maths is in keys-arrange.js.
 // =====================================================================================================================
 import { MenuButton } from '../blocks.js';
@@ -15,6 +15,7 @@ import {
   forgetStyleEdits,
   gridShown,
   isCustom,
+  removeAddedDevices,
   restoreProfile,
   showHiddenKeys,
   setKeyPos,
@@ -26,6 +27,7 @@ import { confirmDialog } from '../dialogs.js';
 import { selectedKeys, setSelectedKey, setSelectedKeys, settings } from '../state.js';
 import { TEXT } from '../text.js';
 import { words } from '../words.js';
+import { AddMenu } from './keys-add.js';
 import { clampMove, movedPositions } from './keys-arrange.js';
 import { canRedo, canUndo, redo, undo } from './keys-history.js';
 import { boardFor, placedBoxesFor, selectedBoxes } from '../editor/places.js';
@@ -194,12 +196,18 @@ export const undoLastChange = (layout) => stepHistory(layout, undo);
 /** Redo the change that was just undone (same as the Redo button). */
 export const redoLastChange = (layout) => stepHistory(layout, redo);
 
-/** Hide every selected key in the overlay (they stay clickable here, so they can be shown again). */
+/**
+ * Hide every selected key in the overlay (they stay clickable here, so they can be shown again). A device added with Add
+ * is taken off the layout instead, as it isn't one of the layout's own keys.
+ */
 export function hideSelection() {
+  const removed = removeAddedDevices([...selectedKeys]);
+  setSelectedKeys([...selectedKeys].filter((code) => !removed.includes(code)));
   const edits = editProf();
   const hidden = new Set(edits.disabledKeys);
   for (const code of selectedKeys) hidden.add(code);
   edits.disabledKeys = [...hidden];
+  tidyProf();
   changed(true);
 }
 
@@ -273,10 +281,11 @@ function ViewToggles({ profile }) {
   <//>`;
 }
 
-/** The toolbar above the keyboard: undo and redo, the Snap, Grid and Hidden keys switches, tidying, and the status line. */
+/** The toolbar above the keyboard: undo and redo, Add, the Snap, Grid and Hidden keys switches, tidying, and the status line. */
 export function KeysToolbar({ layout, profile, overlapCount }) {
   return html`<div class="keytools" data-test="key-toolbar">
     <${ToolGroup} label=${WORDS.history}><${HistoryButtons} layout=${layout} /><//>
+    <${ToolGroup} label=${WORDS.add}><${AddMenu} layout=${layout} profile=${profile} /><//>
     <${ViewToggles} profile=${profile} />
     <${ToolGroup} label=${WORDS.tidy}>
       <button type="button" data-test="keys-tidy" title=${TEXT.closeGapsHelp} onClick=${() => closeGaps(layout)}>

@@ -140,7 +140,7 @@ export default {
   generalMouse: {
     title: 'Mouse',
     switch: 'Show my mouse',
-    note: 'Clicks and the wheel, in layouts with a mouse (add WASD + mouse from Other layouts on the Layout tab). The app never sees where your pointer is.',
+    note: 'Clicks and the wheel, in layouts with a mouse (Keys tab → Add puts one on any layout). The app never sees where your pointer is.',
   },
 
   // the General tab: general-obs-scenes.js (ui/settings/tabs/)
@@ -276,6 +276,8 @@ export default {
     tidy: 'Tidy', // means: tidy up the keys
     undo: 'Undo',
     redo: 'Redo',
+    add: 'Add', // means: a button that opens a menu: add a mouse to the layout
+    mouseOn: 'Show my mouse is on now.', // means: a message: the switch "Show my mouse" was just turned on
     nothingToUndo: 'Nothing to undo',
     nothingToRedo: 'Nothing to redo',
     snap: 'Snap', // means: keys snap into place when dragged

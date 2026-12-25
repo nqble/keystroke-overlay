@@ -1,8 +1,8 @@
 # Proposal: drawn devices (a mouse and a controller on the overlay)
 
 Status: **Being built** (approved 2026-10-31). Built: the eye button, `hiddenInputs` and the tray's Show menu (step 2);
-the groundwork's `device` entry, the mouse drawing and the overlay drawing it (step 1). Next: the key editor and Add ▾
-with mouse capture (step 3). The overlay needs only the drawing's file; the Keys tab lists it as a Shape (docs/EXTENDING.md §4). The mouse comes
+the groundwork's `device` entry, the mouse drawing and the overlay drawing it (step 1); mouse
+capture, the drawn block in the key editor and Add ▾ → Mouse (steps 3 and 4). Next: Add ▾ → Controller. The overlay needs only the drawing's file; the Keys tab lists it as a Shape (docs/EXTENDING.md §4). The mouse comes
 first; the controller follows on the same groundwork.
 
 The overlay shows a keyboard as keys. A mouse or a game controller looks wrong as a row of square keys, so this plan
@@ -88,8 +88,10 @@ choice lists it; docs/EXTENDING.md §4):
 - A new **Add ▾** button in the Keys tab toolbar, with **Mouse** and **Controller**.
 - It places the device to the right of the keys (or at the top-left of an empty board) at its default size, selects it
   and shows it in the inspector.
-- A device the layout already has is shown as added (checked) and can't be added twice.
-- Adding one turns its input on when it is off, with a short message: "Mouse input turned on." Removing the device
+- A device that already shows on the layout can't be added twice (its line is grayed out); a hidden one shows again.
+- It is saved with the layout's edits (`addedDevices`, docs/FILE-FORMATS.md), not in the layout file, so built-in
+  layouts can have one too.
+- Adding one turns its input on when it is off, with a short message: "Show my mouse is on now." Removing the device
   (Delete, as for a key) leaves the input as it is.
 
 ### General → Inputs
