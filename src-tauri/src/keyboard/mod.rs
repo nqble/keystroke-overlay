@@ -301,6 +301,11 @@ pub struct Bus {
     analog_in: Sender<AnalogEvent>,
 }
 
+/// Is this a key, not a mouse or controller button?
+fn is_keyboard_name(code: &str) -> bool {
+    !crate::mouse::is_mouse_name(code) && !crate::gamepad::is_controller_name(code)
+}
+
 /// Held names still followed (not sent) while paused. Pause exists so typing stays off screen: keys and mouse buttons
 /// are forgotten, but controller buttons say nothing typed, and the stick and trigger values are kept the same way.
 fn kept_while_paused(code: &str) -> bool {
@@ -313,8 +318,7 @@ impl Bus {
     /// Pause is pressed can never slip through or leave a stuck key behind.
     fn forward(&self, event: KeyEvent) {
         // Mouse buttons and controller buttons prove nothing about keyboard capture (see `has_seen_keys`)
-        let is_other_device = crate::mouse::is_mouse_name(event.code) || crate::gamepad::is_controller_name(event.code);
-        if !is_modifier_code(event.code) && !is_other_device {
+        if is_keyboard_name(event.code) && !is_modifier_code(event.code) {
             self.keys_seen.store(true, Ordering::Relaxed);
         }
         let mut held = self.held.lock().unwrap();
@@ -324,8 +328,8 @@ impl Bus {
         }
         if event.down {
             held.insert(event.code);
-        } else {
-            held.remove(event.code);
+        } else if !held.remove(event.code) {
+            return; // pressed during a pause, or forgotten by one: the release would only name it
         }
         if !paused {
             let _ = self.tx.send(event); // Err = no listeners; fine.
@@ -480,6 +484,12 @@ impl Bus {
         }
     }
 
+    /// Keys held when their capture stops would never get a release: release them. The mouse and the controller keep
+    /// running, so their buttons stay held.
+    fn release_keys(&self) {
+        self.release_held(is_keyboard_name);
+    }
+
     /// Switch capture method while running. If the new method can't start, the old one is restored and an error
     /// returned.
     pub fn set_method(&self, new: Method) -> Result<(), String> {
@@ -491,11 +501,7 @@ impl Bus {
         if let Some(old_source) = capture.source.take() {
             old_source.stop();
         }
-        // Keys held through the switch would never get a release from the old source: release them now.
-        let held: Vec<&'static str> = self.held.lock().unwrap().iter().copied().collect();
-        for code in held {
-            let _ = self.ev_tx.send(KeyEvent { down: false, code });
-        }
+        self.release_keys();
         match self.start_watched(new) {
             Ok(source) => {
                 capture.method = new;
@@ -674,6 +680,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn letting_go_after_a_pause_does_not_name_a_key_pressed_during_it() {
+        let bus = test_bus();
+        let mut overlay = bus.tx.subscribe();
+        let key = |down| KeyEvent { down, code: "KeyW" };
+        bus.set_paused(true);
+        bus.forward(key(true));
+        bus.set_paused(false);
+        bus.forward(key(false));
+        assert!(overlay.try_recv().is_err(), "the release would name the key");
+        bus.forward(key(true));
+        bus.forward(key(false));
+        assert!(overlay.try_recv().unwrap().down);
+        assert!(
+            !overlay.try_recv().unwrap().down,
+            "a key pressed after the pause is let go"
+        );
+    }
+
+    #[test]
     fn controller_buttons_held_across_a_pause_are_held_after_it() {
         let bus = test_bus();
         let mut overlay = bus.tx.subscribe();
@@ -746,6 +771,17 @@ pub(crate) mod tests {
             .collect();
         released.sort_unstable();
         assert_eq!(released, ["MouseBack", "MouseLeft"]);
+    }
+
+    #[test]
+    fn switching_the_keyboard_method_lets_go_of_the_keys_and_leaves_the_other_buttons_alone() {
+        let (bus, stream) = test_bus_with_stream();
+        for code in ["MouseLeft", "PadA", "KeyW"] {
+            bus.forward(KeyEvent { down: true, code });
+        }
+        bus.release_keys(); // the step set_method takes: calling that would start a real capture
+        let released: Vec<&str> = stream.try_iter().map(|event| event.code).collect();
+        assert_eq!(released, ["KeyW"]);
     }
 
     #[test]

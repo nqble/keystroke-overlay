@@ -86,8 +86,9 @@ function closeGaps(layout) {
   const hiddenCodes = new Set(profile.disabledKeys);
   const boxes = placedBoxesFor(layout, profile);
   const shown = boxes.filter((box) => !hiddenCodes.has(box.code));
-  const hidden = boxes.filter((box) => hiddenCodes.has(box.code));
-  const closed = closeGapsPositions(shown, hidden);
+  const devices = new Set(layout.keys.filter((key) => key.device).map((key) => key.code));
+  const hidden = boxes.filter((box) => hiddenCodes.has(box.code) && !devices.has(box.code));
+  const closed = closeGapsPositions(shown, hidden, devices);
   const positions = {};
   for (const box of shown) {
     const place = closed[box.code];

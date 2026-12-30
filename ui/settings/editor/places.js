@@ -2,7 +2,8 @@
 //  Where the keys of the current layout are, as the Keys tab edits them: every key with its place and size in keys, and the
 //  selected ones as boxes the arrange maths (tabs/keys-arrange.js) understands.
 // =====================================================================================================================
-import { keyAngle, keyHeight, keyPos, keyWidth, viewProf } from '../profiles.js';
+import { newDevicePlace } from '../added-devices.js';
+import { LAYOUT_STYLES, addDevice, curLayout, keyAngle, keyHeight, keyPos, keyWidth, viewProf } from '../profiles.js';
 import { selectedKeys } from '../state.js';
 import { boardFrame, evenGridBoxes } from '../tabs/keys-board.js';
 import { turnedBounds } from '../tabs/keys-turn.js';
@@ -27,6 +28,18 @@ export function layoutBoxesFor(layout, profile) {
 
 /** The keys as they are now, as the upright boxes they cover (a turned key covers more): [{ code, x, y, w, h }]. */
 export const placedBoxesFor = (layout, profile) => placeKeys(layout, profile).map((item) => coveredBox(item));
+
+/**
+ * Put a new device (its block name, Mouse) on the current layout, right of the keys that show. It has one place for both
+ * layout styles, so it goes right of the keys of whichever is wider.
+ */
+export function placeNewDevice(code) {
+  const layout = curLayout();
+  const boxes = LAYOUT_STYLES.flatMap((style) => placedBoxesFor(layout, viewProf(layout.id, style)));
+  const hidden = viewProf().disabledKeys;
+  const shown = boxes.filter((box) => !hidden.includes(box.code));
+  addDevice(code, newDevicePlace(code, shown));
+}
 
 /** A placed key as a box with its angle, for the overlap warning: { code, x, y, w, h, r }. */
 export const turnedBox = (item) => ({ code: item.key.code, x: item.x, y: item.y, w: item.w, h: item.h, r: item.r });

@@ -172,9 +172,9 @@ key press → capture method on its own thread:
 ```
 
 - The method is chosen in **General → Keyboard input** (`general.inputMethod`: `hook` default, `rawinput`) and can be switched
-  live: `Bus::set_method` stops the old source, releases any held keys, starts the new one, and falls back to the old one if
-  the new one can't start. The framework's own Raw Input registration is disabled at startup (`device_event_filter(Always)`)
-  because registrations are per process and would compete with ours.
+  live: `Bus::set_method` stops the old source, releases any held keys (mouse and controller buttons stay held), starts the
+  new one, and falls back to the old one if the new one can't start. The framework's own Raw Input registration is disabled
+  at startup (`device_event_filter(Always)`) because registrations are per process and would compete with ours.
 - **Secure link (optional, off by default):** `general.secureLink` + a random 128-bit `general.linkKey`. When on, `server.rs` requires
   `?key=` (constant-time compare) on `/api/*`, `/ws`, `/fonts/*` and `/user/*`; the page and `/overlay/*` stay open (public code). `obs_url()`
   appends the key, the overlay repeats it on every request and the WebSocket, and `public_settings()` strips the key from everything the

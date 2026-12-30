@@ -304,6 +304,13 @@ mod load_and_save_tests {
         }
     }
     #[test]
+    fn reset_keeps_the_proof_that_capture_worked() {
+        let mut current = defaults();
+        current["general"]["keyboardProvenVersion"] = json!("2.4.1");
+        let reset = reset_keeping_link(&current);
+        assert_eq!(reset["general"]["keyboardProvenVersion"], json!("2.4.1"));
+    }
+    #[test]
     fn new_keys_are_random_hex_and_never_shown_to_the_overlay() {
         let (first_key, second_key) = (new_key().unwrap(), new_key().unwrap());
         assert_eq!(first_key.len(), 32);
@@ -423,6 +430,25 @@ mod load_and_save_tests {
         );
         let saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(saved["layout"]["editor"]["snap"].as_f64(), Some(0.5));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+    /// v2.4.1 writes version 7 and drops the controller input when it saves.
+    #[test]
+    fn the_controller_stays_on_after_going_back_to_v2_4_1_and_forward_again() {
+        let dir = scratch_folder("controller");
+        let file = dir.join("settings.json");
+        let copy = dir.join("settings.v8.json");
+        std::fs::write(
+            &copy,
+            r#"{ "version": 8, "inputs": { "gamepad": { "enabled": true } } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            &file,
+            r#"{ "version": 7, "inputs": { "mouse": { "enabled": false } } }"#,
+        )
+        .unwrap();
+        assert_eq!(load(&file)["inputs"]["gamepad"]["enabled"], json!(true));
         std::fs::remove_dir_all(&dir).ok();
     }
     #[test]

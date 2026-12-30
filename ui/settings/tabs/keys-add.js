@@ -4,14 +4,13 @@
 //  and how it joins the layout's keys: added-devices.js. Its Shape and extra buttons: keys-device.js. Deleting it is in
 //  profiles.js (removeAddedDevices).
 // =====================================================================================================================
-import { newDevicePlace } from '../added-devices.js';
 import { MenuButton } from '../blocks.js';
-import { placedBoxesFor } from '../editor/places.js';
+import { placeNewDevice } from '../editor/places.js';
 import { toast } from '../helpers.js';
 import { html } from '../html.js';
 import { mouseOn, setMouseInput } from '../mouse-input.js';
 import { changed } from '../preview.js';
-import { addDevice, curLayout, showDevice, viewProf } from '../profiles.js';
+import { curLayout, showDevice } from '../profiles.js';
 import { setSelectedKey } from '../state.js';
 import { TEXT } from '../text.js';
 import { words } from '../words.js';
@@ -34,11 +33,7 @@ async function addMouse(layoutId) {
   await turnMouseOn(); // first: it saves by itself, and must not be overtaken by the save below
   const layout = curLayout();
   if (layout.id !== layoutId) return; // another layout was picked meanwhile
-  if (!layout.keys.some((key) => key.code === 'Mouse')) {
-    const profile = viewProf();
-    const shown = placedBoxesFor(layout, profile).filter((box) => !profile.disabledKeys.includes(box.code));
-    addDevice('Mouse', newDevicePlace('Mouse', shown));
-  }
+  if (!layout.keys.some((key) => key.code === 'Mouse')) placeNewDevice('Mouse');
   showDevice('Mouse', 'mouse');
   setSelectedKey('Mouse');
   changed(true);

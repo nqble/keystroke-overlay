@@ -8,9 +8,9 @@
 //!
 //! **The X and Y buttons.** The kernel's codes 0x133 and 0x134 are named both `BTN_NORTH`/`BTN_WEST` and `BTN_X`/`BTN_Y`,
 //! and drivers disagree on which name they mean. The Xbox drivers (xpad, and the virtual controller Steam makes) send
-//! 0x133 for X, the left button. Sony's drivers follow the place: 0x133 for Triangle, the top button. So which button
-//! 0x133 is depends on the maker (`FaceLayout`); controllers from other makers are taken as Xbox-style, like the rest of
-//! the app.
+//! 0x133 for X, the left button. Sony's and Nintendo's drivers follow the place: 0x133 for Triangle or Nintendo's X, the
+//! top button. So which button 0x133 is depends on the maker (`FaceLayout`); controllers from other makers are taken as
+//! Xbox-style, like the rest of the app.
 
 use super::names::PadButton;
 
@@ -66,20 +66,21 @@ pub fn bitmap_has(bitmap: &str, bit: u16) -> bool {
 const BUTTON_RELEASED: i32 = 0;
 const BUTTON_PRESSED: i32 = 1;
 
-/// The USB maker number of Sony, whose drivers name the face buttons by place (see the header).
+/// The USB maker numbers of Sony and Nintendo, whose drivers name the face buttons by place (see the header).
 const SONY: u16 = 0x054c;
+const NINTENDO: u16 = 0x057e;
 
 /// Which button the kernel's codes 0x133 and 0x134 are on this controller.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FaceLayout {
     /// 0x133 is X (left), 0x134 is Y (top): the Xbox drivers.
     Letters,
-    /// 0x133 is the top button, 0x134 the left one: Sony's drivers.
+    /// 0x133 is the top button, 0x134 the left one: Sony's and Nintendo's drivers.
     Places,
 }
 
 pub fn face_layout(vendor: u16) -> FaceLayout {
-    if vendor == SONY {
+    if matches!(vendor, SONY | NINTENDO) {
         FaceLayout::Places
     } else {
         FaceLayout::Letters
@@ -154,7 +155,18 @@ mod tests {
         let sony = face_layout(SONY);
         assert_eq!(button_for_code(BTN_0X133, sony), Some(PadButton::North), "Triangle");
         assert_eq!(button_for_code(BTN_0X134, sony), Some(PadButton::West), "Square");
-        for layout in [xbox, sony] {
+        let nintendo = face_layout(NINTENDO);
+        assert_eq!(
+            button_for_code(BTN_0X133, nintendo),
+            Some(PadButton::North),
+            "the top button, which Nintendo prints X on"
+        );
+        assert_eq!(
+            button_for_code(BTN_0X134, nintendo),
+            Some(PadButton::West),
+            "the left button, printed Y"
+        );
+        for layout in [xbox, sony, nintendo] {
             assert_eq!(button_for_code(BTN_SOUTH, layout), Some(PadButton::South));
             assert_eq!(button_for_code(BTN_EAST, layout), Some(PadButton::East));
         }

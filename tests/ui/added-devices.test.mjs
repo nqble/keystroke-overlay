@@ -7,17 +7,22 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { keysWithDevices as inOverlay } from '../../ui/overlay/added-devices.js';
 import { DEVICE_SIZES, keysWithDevices, newDevicePlace } from '../../ui/settings/added-devices.js';
 import {
+  LAYOUT_STYLES,
   addDevice,
   curLayout,
   editProf,
+  editedCodes,
   isCustom,
   profileSnapshot,
   removeAddedDevices,
   restoreProfile,
+  setLayoutStyle,
   showDevice,
   viewProf,
   withAddedDevices,
 } from '../../ui/settings/profiles.js';
+import { placedBoxesFor, placeNewDevice } from '../../ui/settings/editor/places.js';
+import { overlappingCodes } from '../../ui/settings/tabs/keys-board.js';
 import { setLayouts, setSettings, settings } from '../../ui/settings/state.js';
 
 const FOLDER = new URL('../../ui/overlay/layouts/', import.meta.url);
@@ -57,6 +62,32 @@ test('on every built-in layout a new mouse lands right of the keys, touching non
   }
 });
 
+test('a new mouse covers no key in either layout style, whichever is in use and whichever is wider', () => {
+  const near = { x: 1, y: 0 };
+  const far = { x: 3.25, y: 0 };
+  const cases = [
+    { shape: far, grid: near },
+    { shape: near, grid: far },
+  ];
+  for (const { shape, grid } of cases) {
+    for (const added of LAYOUT_STYLES) {
+      const keys = [
+        { code: 'KeyW', x: 0, y: 0 },
+        { code: 'PageUp', ...shape },
+      ];
+      setLayouts([{ id: 'mine', name: 'Mine', keys, grid: { KeyW: { x: 0, y: 0 }, PageUp: grid } }]);
+      setSettings({ layout: { id: 'mine', profiles: {} } });
+      setLayoutStyle(added);
+      placeNewDevice('Mouse');
+      assert.equal(editedCodes(viewProf()).size, 0, 'a new mouse does not count as moved');
+      for (const style of LAYOUT_STYLES) {
+        setLayoutStyle(style);
+        assert.deepEqual([...overlappingCodes(placedBoxesFor(curLayout(), viewProf()))], [], `${added}, ${style}`);
+      }
+    }
+  }
+});
+
 test('an empty board gets the mouse in its corner', () => {
   assert.deepEqual(newDevicePlace('Mouse', []), { x: 0, y: 0, ...DEVICE_SIZES.Mouse });
 });
@@ -75,6 +106,15 @@ test('the added mouse is saved with the layout, makes it customized, and undoes'
     curLayout().keys.map((key) => key.code),
     ['KeyW'],
   );
+});
+
+test('the app sends the settings back with the names in another order, and that is no change to undo', () => {
+  addDevice('Mouse', newDevicePlace('Mouse', [{ x: 0, y: 0, w: 1, h: 1 }]));
+  const before = profileSnapshot('mine');
+  const { x, y, w, h } = settings.layout.profiles.mine.addedDevices.Mouse;
+  const rounded = Math.round(w * 100) / 100; // as clean_layout_key in src-tauri/src/sanitize.rs saves it
+  settings.layout.profiles.mine = { addedDevices: { Mouse: { h, w: rounded, x, y } }, disabledKeys: [], labels: {} };
+  assert.equal(profileSnapshot('mine'), before);
 });
 
 test('only the layout it was added to has it, and the layout file itself is untouched', () => {

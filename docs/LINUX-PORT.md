@@ -91,8 +91,8 @@ is in `gamepad/evdev_bits.rs`, tested on every system.
 - **Permission:** most desktops give the person at the computer the controllers (systemd's `uaccess`), so the `input` group
   is often not needed. The "no permission" error is shown only when a controller exists and can't be opened; other locked
   devices are told apart through their capabilities in `/sys/class/input`, which everyone can read.
-- **X and Y:** the kernel's codes 0x133 and 0x134 mean X and Y on Xbox drivers but the top and left buttons on Sony's;
-  `face_layout` picks by the maker number. Other makers are read as Xbox-style.
+- **X and Y:** the kernel's codes 0x133 and 0x134 mean X and Y on Xbox drivers but the top and left buttons on Sony's
+  and Nintendo's; `face_layout` picks by the maker number. Other makers are read as Xbox-style.
 - CI: the wayland job runs the device tests on a uinput virtual Xbox 360 controller (buttons, D-pad, a trigger, a release on
   unplug, stick and trigger values, one plugged in after the start, no wake while an axis that is not a control moves 1,000
   times, and the missing-permission error).
