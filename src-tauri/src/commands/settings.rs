@@ -262,9 +262,10 @@ pub async fn reset_settings(app: AppHandle) -> Result<String, String> {
     })
     .map_err(|e| e.to_string())?;
     let app_handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || crate::tray::restart_server_inner(&app_handle))
+    // The reset is already saved, so a server that can't start must not stop the rest: the restart itself shows that problem.
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::tray::restart_server_inner(&app_handle))
         .await
-        .map_err(|e| e.to_string())??;
+        .map_err(|e| e.to_string())?;
     crate::state::announce(&app);
     crate::tray::refresh_tray_layouts(&app); // the default order is back
     sync_tray(&app);
