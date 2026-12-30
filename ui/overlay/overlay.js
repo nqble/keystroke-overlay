@@ -402,6 +402,7 @@ function connect() {
   const address = PREVIEW ? `ws://${location.host}/ws?preview=1` : `ws://${location.host}/ws`;
   ws = new WebSocket(withKey(address));
   ws.onopen = () => {
+    if (retry > 0) refresh(); // a layout or font changed while disconnected was never announced to this page
     retry = 0;
   };
   ws.onmessage = (socketEvent) => {
