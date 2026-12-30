@@ -41,11 +41,11 @@ export const styleOf = (profile) => (profile?.layoutStyle === 'grid' ? 'grid' : 
 
 /**
  * For reading only: the profile with the positions and sizes of the layout style in use pulled up to the top. Always
- * has every part, even for settings saved by older versions. `id` picks another layout than the one in use (a card).
+ * has every part, even for settings saved by older versions. `id` picks another layout than the one in use (a card),
+ * `style` another layout style.
  */
-export const viewProf = (id = curLayout()?.id) => {
+export const viewProf = (id = curLayout()?.id, style = styleOf(settings.layout.profiles[id])) => {
   const profile = settings.layout.profiles[id];
-  const style = styleOf(profile);
   const edits = profile?.styles?.[style] ?? {};
   return {
     disabledKeys: profile?.disabledKeys ?? [],
