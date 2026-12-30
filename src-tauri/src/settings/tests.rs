@@ -304,6 +304,13 @@ mod load_and_save_tests {
         }
     }
     #[test]
+    fn reset_keeps_the_proof_that_capture_worked() {
+        let mut current = defaults();
+        current["general"]["keyboardProvenVersion"] = json!("2.4.1");
+        let reset = reset_keeping_link(&current);
+        assert_eq!(reset["general"]["keyboardProvenVersion"], json!("2.4.1"));
+    }
+    #[test]
     fn new_keys_are_random_hex_and_never_shown_to_the_overlay() {
         let (first_key, second_key) = (new_key().unwrap(), new_key().unwrap());
         assert_eq!(first_key.len(), 32);

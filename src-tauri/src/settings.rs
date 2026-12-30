@@ -257,8 +257,15 @@ fn give_empty_secure_link_a_key(settings: &mut Value) -> bool {
 }
 
 /// What "Reset all settings" keeps: the port and the secure link with its key, so the OBS URL stays exactly the same
-/// (and a reset never turns the protection off), and the version the "What's new" popup last showed.
-const KEPT_ON_RESET: [&str; 4] = ["lastSeenVersion", "port", "secureLink", "linkKey"];
+/// (and a reset never turns the protection off), the version the "What's new" popup last showed, and the version that last
+/// proved keyboard capture works (without it a Mac whose permission needs renewing after an update shows the wrong notice).
+const KEPT_ON_RESET: [&str; 5] = [
+    "lastSeenVersion",
+    "port",
+    "secureLink",
+    "linkKey",
+    "keyboardProvenVersion",
+];
 
 /// Every setting back to its default, except the ones in `KEPT_ON_RESET`, taken from `current`.
 pub fn reset_keeping_link(current: &Value) -> Value {
