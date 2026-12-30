@@ -9,8 +9,8 @@
 /** The drawing an added device starts with; another Shape is saved like any other device's (deviceDrawings). */
 const DRAWINGS = { Mouse: 'mouse', Controller: 'controller' };
 
-/** A new device's size, in keys: the mouse as in the WASD + mouse layout. */
-export const DEVICE_SIZES = { Mouse: { w: 1.875, h: 3 } };
+/** A new device's size, in keys: the mouse as in the WASD + mouse layout, with two decimals as the app saves it. */
+export const DEVICE_SIZES = { Mouse: { w: 1.88, h: 3 } };
 
 /** The space left between the keys and a new device, in keys (as in the WASD + mouse layout). */
 const GAP = 0.75;

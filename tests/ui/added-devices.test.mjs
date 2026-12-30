@@ -95,6 +95,15 @@ test('the added mouse is saved with the layout, makes it customized, and undoes'
   );
 });
 
+test('the app sends the settings back with the names in another order, and that is no change to undo', () => {
+  addDevice('Mouse', newDevicePlace('Mouse', [{ x: 0, y: 0, w: 1, h: 1 }]));
+  const before = profileSnapshot('mine');
+  const { x, y, w, h } = settings.layout.profiles.mine.addedDevices.Mouse;
+  const rounded = Math.round(w * 100) / 100; // as clean_layout_key in src-tauri/src/sanitize.rs saves it
+  settings.layout.profiles.mine = { addedDevices: { Mouse: { h, w: rounded, x, y } }, disabledKeys: [], labels: {} };
+  assert.equal(profileSnapshot('mine'), before);
+});
+
 test('only the layout it was added to has it, and the layout file itself is untouched', () => {
   setLayouts([
     { id: 'mine', name: 'Mine', keys: [{ code: 'KeyW', x: 0, y: 0 }] },

@@ -189,8 +189,17 @@ export function forgetKeyEdits(codes) {
 export const editedCodes = (profile) =>
   new Set([...Object.keys(profile.positions), ...Object.keys(profile.sizes), ...Object.keys(profile.rotations)]);
 
-/** The layout's key edits as plain text (for undo and redo). "null" means the layout has no edits. */
-export const profileSnapshot = (id) => JSON.stringify(settings.layout.profiles[id] ?? null);
+/** For JSON.stringify: every object with its names in alphabetical order. */
+const namesInOrder = (name, value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([first], [second]) => (first < second ? -1 : 1)))
+    : value;
+
+/**
+ * The layout's key edits as plain text (for undo and redo). "null" means the layout has no edits. The names are sorted:
+ * the app sends the settings back in its own order, and that alone must not look like a change.
+ */
+export const profileSnapshot = (id) => JSON.stringify(settings.layout.profiles[id] ?? null, namesInOrder);
 
 /** Put a snapshot from profileSnapshot() back as the layout's key edits. */
 export function restoreProfile(id, snapshot) {
