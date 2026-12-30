@@ -324,8 +324,8 @@ impl Bus {
         }
         if event.down {
             held.insert(event.code);
-        } else {
-            held.remove(event.code);
+        } else if !held.remove(event.code) {
+            return; // pressed during a pause, or forgotten by one: the release would only name it
         }
         if !paused {
             let _ = self.tx.send(event); // Err = no listeners; fine.
@@ -671,6 +671,25 @@ pub(crate) mod tests {
         });
         assert!(overlay.try_recv().is_err());
         assert!(bus.held.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn letting_go_after_a_pause_does_not_name_a_key_pressed_during_it() {
+        let bus = test_bus();
+        let mut overlay = bus.tx.subscribe();
+        let key = |down| KeyEvent { down, code: "KeyW" };
+        bus.set_paused(true);
+        bus.forward(key(true));
+        bus.set_paused(false);
+        bus.forward(key(false));
+        assert!(overlay.try_recv().is_err(), "the release would name the key");
+        bus.forward(key(true));
+        bus.forward(key(false));
+        assert!(overlay.try_recv().unwrap().down);
+        assert!(
+            !overlay.try_recv().unwrap().down,
+            "a key pressed after the pause is let go"
+        );
     }
 
     #[test]
