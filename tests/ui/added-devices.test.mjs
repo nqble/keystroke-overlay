@@ -7,9 +7,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { keysWithDevices as inOverlay } from '../../ui/overlay/added-devices.js';
 import { DEVICE_SIZES, keysWithDevices, newDevicePlace } from '../../ui/settings/added-devices.js';
 import {
+  LAYOUT_STYLES,
   addDevice,
   curLayout,
   editProf,
+  editedCodes,
   isCustom,
   profileSnapshot,
   removeAddedDevices,
@@ -60,19 +62,30 @@ test('on every built-in layout a new mouse lands right of the keys, touching non
   }
 });
 
-test('a mouse added in the Even grid covers no key there, nor in the keyboard shape, which is wider', () => {
-  const keys = [
-    { code: 'KeyW', x: 0, y: 0 },
-    { code: 'PageUp', x: 3.25, y: 0 },
+test('a new mouse covers no key in either layout style, whichever is in use and whichever is wider', () => {
+  const near = { x: 1, y: 0 };
+  const far = { x: 3.25, y: 0 };
+  const cases = [
+    { shape: far, grid: near },
+    { shape: near, grid: far },
   ];
-  setLayouts([{ id: 'mine', name: 'Mine', keys, grid: { KeyW: { x: 0, y: 0 }, PageUp: { x: 1, y: 0 } } }]);
-  setLayoutStyle('grid');
-  placeNewDevice('Mouse');
-  const mousePlace = () => placedBoxesFor(curLayout(), viewProf()).find((box) => box.code === 'Mouse');
-  assert.equal(mousePlace().x, 2.75, 'right of the grid');
-  setLayoutStyle('shape');
-  assert.deepEqual([...overlappingCodes(placedBoxesFor(curLayout(), viewProf()))], []);
-  assert.equal(mousePlace().x, 5, 'right of the keyboard shape');
+  for (const { shape, grid } of cases) {
+    for (const added of LAYOUT_STYLES) {
+      const keys = [
+        { code: 'KeyW', x: 0, y: 0 },
+        { code: 'PageUp', ...shape },
+      ];
+      setLayouts([{ id: 'mine', name: 'Mine', keys, grid: { KeyW: { x: 0, y: 0 }, PageUp: grid } }]);
+      setSettings({ layout: { id: 'mine', profiles: {} } });
+      setLayoutStyle(added);
+      placeNewDevice('Mouse');
+      assert.equal(editedCodes(viewProf()).size, 0, 'a new mouse does not count as moved');
+      for (const style of LAYOUT_STYLES) {
+        setLayoutStyle(style);
+        assert.deepEqual([...overlappingCodes(placedBoxesFor(curLayout(), viewProf()))], [], `${added}, ${style}`);
+      }
+    }
+  }
 });
 
 test('an empty board gets the mouse in its corner', () => {

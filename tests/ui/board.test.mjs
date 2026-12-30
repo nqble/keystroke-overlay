@@ -168,6 +168,19 @@ test('closing gaps leaves a drawn device where it is, with the keys right of it'
   });
 });
 
+test('closing gaps slides no key under a device that lies on a key', () => {
+  const shown = [
+    key('ControlLeft', 0, 0),
+    key('Space', 3, 0, 6),
+    key('Mouse', 5, 0, 1.88, 3),
+    key('ControlRight', 11, 0),
+  ];
+  const hidden = [key('MetaLeft', 1, 0), key('AltLeft', 2, 0), key('AltRight', 9, 0), key('ContextMenu', 10, 0)];
+  const positions = closeGapsPositions(shown, hidden, new Set(['Mouse']));
+  assert.equal(positions.Space.x, 3, 'the key under the mouse stays');
+  assert.equal(positions.ControlRight.x, 9, 'the keys right of it close up to that key');
+});
+
 test('evenGridBoxes keeps a key missing from layout.grid in its layout-file place', () => {
   const layout = { keys: [{ code: 'KeyW', x: 2, y: 3 }] };
   assert.deepEqual(evenGridBoxes(layout), [{ code: 'KeyW', x: 2, y: 3, w: 1, h: 1 }]);

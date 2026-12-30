@@ -3,7 +3,7 @@
 //  selected ones as boxes the arrange maths (tabs/keys-arrange.js) understands.
 // =====================================================================================================================
 import { newDevicePlace } from '../added-devices.js';
-import { addDevice, curLayout, keyAngle, keyHeight, keyPos, keyWidth, setKeyPos, viewProf } from '../profiles.js';
+import { LAYOUT_STYLES, addDevice, curLayout, keyAngle, keyHeight, keyPos, keyWidth, viewProf } from '../profiles.js';
 import { selectedKeys } from '../state.js';
 import { boardFrame, evenGridBoxes } from '../tabs/keys-board.js';
 import { turnedBounds } from '../tabs/keys-turn.js';
@@ -30,20 +30,15 @@ export function layoutBoxesFor(layout, profile) {
 export const placedBoxesFor = (layout, profile) => placeKeys(layout, profile).map((item) => coveredBox(item));
 
 /**
- * Put a new device (its block name, Mouse) on the current layout, right of the keys that show. Its own place is the one
- * in the keyboard shape; the Even grid is often narrower, so there it is saved as moved, right of the grid's keys.
+ * Put a new device (its block name, Mouse) on the current layout, right of the keys that show. It has one place for both
+ * layout styles, so it goes right of the keys of whichever is wider.
  */
 export function placeNewDevice(code) {
   const layout = curLayout();
-  const placeIn = (style) => {
-    const profile = viewProf(layout.id, style);
-    const shown = placedBoxesFor(layout, profile).filter((box) => !profile.disabledKeys.includes(box.code));
-    return newDevicePlace(code, shown);
-  };
-  const place = placeIn('shape');
-  const { x, y } = placeIn('grid');
-  addDevice(code, place);
-  if (viewProf().layoutStyle === 'grid') setKeyPos({ code, ...place }, x, y);
+  const boxes = LAYOUT_STYLES.flatMap((style) => placedBoxesFor(layout, viewProf(layout.id, style)));
+  const hidden = viewProf().disabledKeys;
+  const shown = boxes.filter((box) => !hidden.includes(box.code));
+  addDevice(code, newDevicePlace(code, shown));
 }
 
 /** A placed key as a box with its angle, for the overlap warning: { code, x, y, w, h, r }. */

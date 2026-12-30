@@ -169,8 +169,8 @@ export function overlappingCodes(boxes) {
  * its width to fill it. A row is the keys with the same top (y). Hidden keys before the first shown key of a row are
  * not holes, so a group like WASD keeps its shape; the layout's own gaps stay, so a layout with nothing hidden doesn't
  * change. Pressing it again changes nothing: a hidden key counts only while it still sits in the gap between two shown
- * keys. A drawn device (`devices`: their codes) is taller than a row and belongs to none: it stays, and so do the keys
- * right of it, so none slides over it. Returns { code: { x, y } } for every shown box.
+ * keys. A drawn device (`devices`: their codes) is taller than a row and belongs to none: it stays, and so does the
+ * next key (or the key under it), so none slides over it. Returns { code: { x, y } } for every shown box.
  */
 export function closeGapsPositions(shown, hidden, devices = new Set()) {
   const positions = {};
@@ -181,7 +181,7 @@ export function closeGapsPositions(shown, hidden, devices = new Set()) {
     let previousRight = null;
     for (const box of row) {
       if (previousRight !== null) {
-        const behindWall = walls.some((wall) => standsBetween(wall, previousRight, box));
+        const behindWall = walls.some((wall) => standsInTheWay(wall, previousRight, box));
         shift = behindWall ? 0 : shift + widthOfHiddenBetween(hidden, box.y, previousRight, box.x);
       }
       positions[box.code] = { x: round2(box.x - shift), y: box.y };
@@ -191,10 +191,10 @@ export function closeGapsPositions(shown, hidden, devices = new Set()) {
   return positions;
 }
 
-/** Does `wall` reach into the space between `from` and `box`, at the box's height? */
-function standsBetween(wall, from, box) {
+/** Does `wall` reach into the space right of `from`, up to the end of `box`, at the box's height? */
+function standsInTheWay(wall, from, box) {
   const sameHeight = wall.y < box.y + box.h - EPSILON && wall.y + wall.h > box.y + EPSILON;
-  return sameHeight && wall.x < box.x - EPSILON && wall.x + wall.w > from + EPSILON;
+  return sameHeight && wall.x < box.x + box.w - EPSILON && wall.x + wall.w > from + EPSILON;
 }
 
 /** The boxes grouped by their top (y), each row sorted left to right. */
