@@ -156,6 +156,7 @@ Ctrl+Z undo · Ctrl+Shift+Z and Ctrl+Y redo · Ctrl+A select all · Esc clear se
   2026-10-24): in each row, a hidden key between two shown keys leaves a hole, and the shown keys right of it slide left
   by its width. Hidden keys before a row's first shown key are not holes, so a group like WASD keeps its shape; the
   layout's own gaps (between the F-key groups, before the arrows) stay, so a layout with nothing hidden doesn't change.
+  A drawn mouse or controller stays where it is, with the keys right of it.
   Pressing it again changes nothing; with no holes it says "No holes to fill". Only keys that move count as moved.
 - **Reset ▾** (all five items stay): Put selected keys back · Put all keys back · Show all hidden keys · Reset all labels ·
   a divider · **Reset this layout completely** (danger color, asks "Reset this layout?" with "Positions, sizes, hidden keys and labels go back to the layout file, and
