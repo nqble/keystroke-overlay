@@ -2,6 +2,7 @@
 // src-tauri/src/input_kinds.rs. Run with: node --test tests/ui/input-kinds.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { INPUT_KINDS, hiddenInputsOf, inputKind } from '../../ui/overlay/input-kinds.js';
 import { structureKey } from '../../ui/overlay/structure.js';
 
@@ -18,6 +19,19 @@ test('a profile hides only real input names', () => {
   assert.equal(hiddenInputsOf(undefined).size, 0);
   assert.equal(hiddenInputsOf({ hiddenInputs: 'keyboard' }).size, 0);
   assert.deepEqual(INPUT_KINDS, ['keyboard', 'mouse', 'controller']);
+});
+
+test('the mouse and the controller are left out while their input is off, the keyboard never', () => {
+  const inputs = (mouse, gamepad) => ({ mouse: { enabled: mouse }, gamepad: { enabled: gamepad } });
+  assert.deepEqual([...hiddenInputsOf({}, inputs(false, true))], ['mouse']);
+  assert.deepEqual([...hiddenInputsOf(undefined, inputs(true, false))], ['controller']);
+  assert.deepEqual([...hiddenInputsOf({ hiddenInputs: ['keyboard'] }, inputs(false, true))], ['keyboard', 'mouse']);
+  assert.equal(hiddenInputsOf({}, inputs(true, true)).size, 0);
+});
+
+test('the overlay asks with the inputs of the settings it draws', () => {
+  const source = readFileSync(new URL('../../ui/overlay/overlay.js', import.meta.url), 'utf8');
+  assert.match(source, /hiddenInputsOf\(savedProfile, nextSettings\.inputs\)/);
 });
 
 test('hiding an input changes what the overlay rebuilds on', () => {

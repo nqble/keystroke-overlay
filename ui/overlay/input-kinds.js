@@ -1,7 +1,7 @@
 // =====================================================================================================================
 //  Which input a key belongs to (keyboard, mouse or controller), so a whole input can be hidden at once: the eye button
 //  under the live preview and the tray's Show menu save the hidden inputs per layout (settings.layout.profiles[id]
-//  .hiddenInputs), and overlay.js leaves those keys out. The names follow docs/design/future-inputs.md §2; the same
+//  .hiddenInputs), and overlay.js leaves those keys out, like those of an input that is off. The names follow docs/design/future-inputs.md §2; the same
 //  rule is in src-tauri/src/input_kinds.rs. Plain logic, tested by tests/ui/input-kinds.test.mjs.
 // =====================================================================================================================
 
@@ -21,8 +21,12 @@ export function inputKind(code) {
   return 'keyboard';
 }
 
-/** The inputs a saved profile hides, as a Set; anything that isn't an input name is ignored. */
-export function hiddenInputsOf(savedProfile) {
+/**
+ * The inputs the overlay leaves out, as a Set: those a saved profile hides (anything that isn't an input name is
+ * ignored), and the mouse and controller while their input is off (`inputs`: settings.inputs), as nothing would light them.
+ */
+export function hiddenInputsOf(savedProfile, inputs) {
   const saved = Array.isArray(savedProfile?.hiddenInputs) ? savedProfile.hiddenInputs : [];
-  return new Set(saved.filter((kind) => INPUT_KINDS.includes(kind)));
+  const turnedOff = { mouse: inputs?.mouse?.enabled === false, controller: inputs?.gamepad?.enabled === false };
+  return new Set(INPUT_KINDS.filter((kind) => saved.includes(kind) || turnedOff[kind]));
 }

@@ -158,7 +158,7 @@ function profileOf(nextSettings, layout) {
     positions: edits.positions ?? {},
     sizes: edits.sizes ?? {},
     rotations: edits.rotations ?? {},
-    hiddenInputs: [...hiddenInputsOf(savedProfile)], // a list, not a Set, so structureKey sees a change
+    hiddenInputs: [...hiddenInputsOf(savedProfile, nextSettings.inputs)], // a list, not a Set, so structureKey sees a change
     // a drawn device's chosen drawing and its extra buttons' keys (src-tauri/src/device_keys.rs)
     deviceDrawings: savedProfile.deviceDrawings ?? {},
     deviceKeys: savedProfile.deviceKeys ?? {},
@@ -252,7 +252,7 @@ function build(nextSettings, layout) {
   if (!layout) return;
   const prof = profileOf(nextSettings, layout);
   const off = new Set(prof.disabledKeys);
-  // a key is drawn unless it is hidden by itself or its whole input is hidden (the eye button, input-kinds.js)
+  // a key is drawn unless it is hidden by itself or its whole input is hidden or off (input-kinds.js)
   const hiddenInputs = new Set(prof.hiddenInputs);
   const drawn = (layoutKey) => !off.has(layoutKey.code) && !hiddenInputs.has(inputKind(layoutKey.code));
   // A key the user moved is drawn at its saved position; every other key stays where the layout file puts it. The

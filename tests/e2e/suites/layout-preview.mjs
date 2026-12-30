@@ -97,7 +97,9 @@ check(
   `${shownAgain.n} keys`,
 );
 
-// ---- a drawn mouse (docs/proposals/drawn-devices.md): a Mouse block with a device is drawn as a mouse with 7 parts
+// ---- a drawn mouse (docs/proposals/drawn-devices.md): a Mouse block with a device is drawn as a mouse with 7 parts, while
+// Show my mouse is on
+await p.invoke('set_mouse_input', { enabled: true });
 const mouseLayout = (
   await p.invoke('add_layout', {
     name: 'Drawn mouse',
@@ -121,5 +123,11 @@ const drawnParts = await waitFor(async () => {
   return { ok: parts === MOUSE_PARTS, parts };
 });
 check('a Mouse block is drawn as a mouse with its buttons and wheel', drawnParts.ok, drawnParts.parts);
+await p.invoke('set_mouse_input', { enabled: false });
+const mouseGone = await waitFor(async () => {
+  const n = await keysInPreview();
+  return { ok: n === 1, n };
+});
+check('with Show my mouse off only the W key is left', mouseGone.ok, `${mouseGone.n} keys`);
 await p.invoke('delete_layout', { id: mouseLayout });
 finish();
