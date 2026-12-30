@@ -432,6 +432,25 @@ mod load_and_save_tests {
         assert_eq!(saved["layout"]["editor"]["snap"].as_f64(), Some(0.5));
         std::fs::remove_dir_all(&dir).ok();
     }
+    /// v2.4.1 writes version 7 and drops the controller input when it saves.
+    #[test]
+    fn the_controller_stays_on_after_going_back_to_v2_4_1_and_forward_again() {
+        let dir = scratch_folder("controller");
+        let file = dir.join("settings.json");
+        let copy = dir.join("settings.v8.json");
+        std::fs::write(
+            &copy,
+            r#"{ "version": 8, "inputs": { "gamepad": { "enabled": true } } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            &file,
+            r#"{ "version": 7, "inputs": { "mouse": { "enabled": false } } }"#,
+        )
+        .unwrap();
+        assert_eq!(load(&file)["inputs"]["gamepad"]["enabled"], json!(true));
+        std::fs::remove_dir_all(&dir).ok();
+    }
     #[test]
     fn settings_of_the_current_or_an_older_version_get_no_copy() {
         let dir = scratch_folder("same");

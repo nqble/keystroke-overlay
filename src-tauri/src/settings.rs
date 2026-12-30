@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use crate::sanitize::sanitize;
 
-pub const CURRENT_VERSION: u64 = 7;
+pub const CURRENT_VERSION: u64 = 8;
 /// The settings version v1.4.0 wrote. v1.4.0 drops every setting it doesn't know when it saves, and only a higher
 /// number makes it keep a copy of this version's file first (downgrade.rs), so the build fails if this ever stops holding.
 const VERSION_WRITTEN_BY_V1_4: u64 = 3;
@@ -29,6 +29,10 @@ const _: () = assert!(CURRENT_VERSION > VERSION_WRITTEN_BY_V2_3);
 /// for it to keep a copy first (downgrade.rs).
 const VERSION_WRITTEN_BY_V2_4_0: u64 = 6;
 const _: () = assert!(CURRENT_VERSION > VERSION_WRITTEN_BY_V2_4_0);
+/// The settings version v2.4.1 wrote. It drops `inputs.gamepad` when it saves, so this version must stay higher for it to
+/// keep a copy first (downgrade.rs).
+const VERSION_WRITTEN_BY_V2_4_1: u64 = 7;
+const _: () = assert!(CURRENT_VERSION > VERSION_WRITTEN_BY_V2_4_1);
 
 pub fn defaults() -> Value {
     json!({
@@ -101,7 +105,7 @@ pub fn defaults() -> Value {
 type Migration = fn(&mut Value);
 
 /// MIGRATIONS[i] upgrades a config from version (i+1) to (i+2).
-const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7];
+const MIGRATIONS: &[Migration] = &[v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8];
 
 /// v1 stored one global `layout.disabledKeys` / `layout.labels`.
 /// v2 stores them per layout in `layout.profiles[layoutId]`.
@@ -154,6 +158,10 @@ fn v5_to_v6(_config: &mut Value) {}
 /// nothing moves. The number goes up so that an older app, which drops them when it saves, keeps a copy of this file
 /// first (downgrade.rs): going back and forward again keeps the added mouse.
 fn v6_to_v7(_config: &mut Value) {}
+
+/// v8 only adds the controller input (`inputs.gamepad`), so nothing moves. The number goes up so that an older app, which
+/// drops it when it saves, keeps a copy of this file first (downgrade.rs): going back and forward again keeps it on.
+fn v7_to_v8(_config: &mut Value) {}
 
 pub fn migrate(mut config: Value) -> Value {
     if !config.is_object() {

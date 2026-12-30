@@ -7,12 +7,12 @@ Where user files live: `%APPDATA%\com.keyoverlay.app\` on Windows, `~/Library/Ap
 Mac, `~/.local/share/com.keyoverlay.app` on Linux (General → Advanced → Open data folder).
 
 ## Settings (`settings.json`)
-Versioned (`"version": 7` for a mouse added to any layout, which only adds `addedDevices`; 6 for a drawn device's shape and extra-button keys, which only adds `deviceDrawings` and `deviceKeys`; 5 for turned keys, which only adds `rotations`; 4 from v2.0, which only adds settings; 3 from v1.3.0; 2 in v1.2.x) and migrated on load; see [decision 0007](decisions/0007-versioned-settings-with-migrations.md).
+Versioned (`"version": 8` for the controller input, which only adds `inputs.gamepad`; 7 for a mouse added to any layout, which only adds `addedDevices`; 6 for a drawn device's shape and extra-button keys, which only adds `deviceDrawings` and `deviceKeys`; 5 for turned keys, which only adds `rotations`; 4 from v2.0, which only adds settings; 3 from v1.3.0; 2 in v1.2.x) and migrated on load; see [decision 0007](decisions/0007-versioned-settings-with-migrations.md).
 The defaults live in `defaults()` in `src-tauri/src/settings.rs`, which is the single source of truth. Shape:
 
 ```jsonc
 {
-  "version": 7,
+  "version": 8,
   "general": { "port": 7878, "autostart": false, "minimizeToTray": true, "openOnLaunch": true,
                "autoCheckUpdates": true, "inputMethod": "hook",            // "hook" | "rawinput"
                "secureLink": false, "linkKey": "", "updateChannel": "stable", // "stable" | "latest"
@@ -31,7 +31,7 @@ The defaults live in `defaults()` in `src-tauri/src/settings.rs`, which is the s
              "keyLabels": "keyboard" },   // "keyboard": letters follow the user's keyboard language and Win/Alt/Ctrl follow the system (⌘ ⌥ ⌃ on a Mac); "layout": the files' labels
   "hotkeys": { "enabled": false, "pause": "", "openSettings": "" },   // the pause shortcut, e.g. "Ctrl+Shift+KeyP", registered only when on and set; the open settings shortcut, registered when set
   "obs": { "scenes": { "enabled": false, "rules": [] } },   // per OBS scene: { "scene": "Chat", "show": false, "layout": "" }; at most 20 rules, names up to 100 characters, each scene once (case ignored); layout "" = the chosen layout
-  "inputs": { "mouse": { "enabled": false } },   // inputs besides the keyboard: the mouse's buttons and wheel (never the pointer's position), off by default; not used by the app yet (docs/proposals/mouse-input.md)
+  "inputs": { "mouse": { "enabled": false }, "gamepad": { "enabled": false } },   // inputs besides the keyboard, off by default: the mouse's buttons and wheel (never the pointer's position) and one game controller; while one is off, the overlay leaves out its keys and drawing
   "animation": { "type": "none", "speed": 120, "easing": "default", "intensity": 1.0 },
   "appearance": { "theme": "default", "custom": [] } // the settings window's theme: a built-in id or a custom one's; custom = up to 20 { id, name, colors }
 }
