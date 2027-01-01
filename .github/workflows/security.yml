@@ -31,7 +31,7 @@ jobs:
       - name: Copied libraries in the settings window (Preact, htm; npm audit can't see them)
         run: node tools/vendor.mjs --check
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2
         with:
           tool: cargo-audit
       - name: Rust libraries (cargo audit)
